@@ -1,0 +1,119 @@
+/* The page around the toys: input from paws, mouse and keyboard, scene changes, menu,
+   help, sound switches and the frame loop. */
+{
+  const { clamp, damp, Spring } = CT, $ = id => document.getElementById(id), root = document.documentElement;
+  const KEYS = { Space: 'catch', KeyA: 'call', KeyS: 'wiggle', KeyD: 'dash', KeyF: 'hide', KeyW: 'swap' };
+  const CAP = { Space: '空格', KeyA: 'A', KeyS: 'S', KeyD: 'D', KeyF: 'F', KeyW: 'W' };
+  const store = { get(k, d) { try { return localStorage.getItem('cat-toys.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('cat-toys.' + k, v); } catch { /* private window */ } } };
+  const svg = (paths, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths.split('|').map(d => `<path d="${d}"/>`).join('')}${extra}</svg>`, SLASH = '<path class="slash" d="M4 4l16 16"/>';
+  const ICON = {
+    home: svg('M4 11.5 12 4.5l8 7|M6.5 10v9.5h11V10|M10.3 19.5v-5h3.4v5'), swap: svg('M4 8.5h14l-3.4-3.6|M20 15.5H6l3.4 3.6'), keys: svg('M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z|M7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M8.6 14h6.8'),
+    music: svg('M9 17.5V6.2l10-2v11.3|M9 17.5a2.6 2.3 0 1 1-5.2 0 2.6 2.3 0 0 1 5.2 0z|M19 15.5a2.6 2.3 0 1 1-5.2 0 2.6 2.3 0 0 1 5.2 0z', SLASH), sound: svg('M4 9.8v4.4h3.4l4.6 3.9V5.9L7.4 9.8z|M15.4 9.4a3.7 3.7 0 0 1 0 5.2|M18 6.9a7.2 7.2 0 0 1 0 10.2', SLASH), full: svg('M4 9V4h5|M15 4h5v5|M20 15v5h-5|M9 20H4v-5'), help: svg('M9 9.3a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.1-1.5 2.2|M12 17.6h.01'),
+  };
+
+  class App {
+    constructor() {
+      this.bg = $('bg'); this.gl = $('gl'); this.fg = $('fg'); this.stage = $('stage'); this.cb = this.bg.getContext('2d'); this.cf = this.fg.getContext('2d'); this.glx = new CT.GL(this.gl);
+      this.time = 0; this.mouse = { x: 0, y: 0, last: -99, inside: false }; this.touches = new Map(); this.jolt = new Spring(0, 900, 22); this.scale = 1; this.room = true; this.toy = null; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.pinned = false;
+      CT.audio.musicOn = store.get('music', '1') === '1'; CT.audio.fxOn = store.get('sound', '1') === '1'; this.ahead = ''; this.home = new CT.Home(this, $('home')); this.furnish(); this.setMode(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'mouse' : 'touch'); this.listen(); this.resize();
+      if (document.fonts && document.fonts.load) Promise.all(['500', '800'].map(w => document.fonts.load(`${w} 40px "Chiron GoRound TC"`, '妹宝小乐园'))).then(f => { if (f.flat().length) this.home.refresh(); }).catch(() => {});
+      const id = location.hash.slice(1), i = CT.toys.findIndex(t => t.id === id); if (i >= 0 && this.can(i)) { this.room = false; this.mount(i); }
+    }
+    get human() { return this.mode === 'mouse' && this.mouse.inside && this.time - this.mouse.last < 5; }
+    get busy() { return !!this.home.moving; }
+    /* the yard needs WebGL 2 */
+    can(i) { return !(CT.toys[i].scene && this.home.flat); }
+    shake(n) { if (!this.calm) this.jolt.kick(n * 60); }
+
+    /* ---- furniture ---- */
+    furnish() {
+      $('seal').innerHTML = `<svg viewBox="0 0 58 58" aria-hidden="true"><rect x="4" y="4" width="50" height="50" rx="12" fill="${CT.RED}"/><g transform="translate(29 30) scale(17.5)" fill="${CT.PAPER}" id="paw"></g><rect class="ring" x="9" y="9" width="40" height="40" rx="8" pathLength="100"/></svg>`;
+      $('paw').innerHTML = '<ellipse cx="-.66" cy="-.18" rx=".2" ry=".28" transform="rotate(-26 -.66 -.18)"/><ellipse cx="-.25" cy="-.62" rx=".21" ry=".3" transform="rotate(-7 -.25 -.62)"/><ellipse cx=".25" cy="-.62" rx=".21" ry=".3" transform="rotate(7 .25 -.62)"/><ellipse cx=".66" cy="-.18" rx=".2" ry=".28" transform="rotate(26 .66 -.18)"/><path d="M0-.2C.3-.2.36.08.52.26.7.5.5.78.24.7.1.66-.1.66-.24.7-.5.78-.7.5-.52.26-.36.08-.3-.2 0-.2z"/>';
+      const add = (id, text, run, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.innerHTML = ICON[id] + `<span>${text}</span>`; b.onclick = () => { run(); this.openTray(true); b.blur(); }; $('tray').append(b); return b; };
+      add('home', '首页', () => this.goHome(), 'toy-only'); add('swap', '换一种', () => this.act('swap'), 'toy-only'); add('keys', '按键', () => this.toggleLegend(), 'toy-only mouse-only'); this.bMusic = add('music', '音乐', () => this.toggle('music')); this.bSound = add('sound', '音效', () => this.toggle('sound')); this.bFull = add('full', '全屏', () => this.full()); add('help', '帮助', () => this.showHelp());
+      if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) this.bFull.hidden = true; if (this.bFull.hidden) this.bFull.style.display = 'none'; this.marks();
+      CT.toys.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', t.name); b.onclick = e => this.open(i, e.detail ? { x: e.clientX, y: e.clientY } : null); b.onfocus = () => { if (b.matches(':focus-visible')) this.home.over = i; }; b.onblur = () => { this.home.over = -1; }; $('cloths').append(b); });
+      const L = $('legend'); for (const code in KEYS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.code = code; b.innerHTML = `<kbd>${CAP[code]}</kbd><span></span>`; b.onclick = () => { this.act(KEYS[code]); this.showLegend(8); b.blur(); }; L.append(b); }
+      for (const [k, t, run] of [['1–8', '换玩具', () => this.next()], ['Esc', '回首页', () => this.goHome()]]) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${k}</kbd><span>${t}</span>`; b.onclick = () => { run(); b.blur(); }; L.append(b); }
+      for (const [k, t] of [['空格', '被抓到'], ['A', '叫一声'], ['S', '抖一抖'], ['D', '突然跑开'], ['F', '躲起来'], ['W', '换一种样子'], ['1–7', '换玩具'], ['8', '去后院'], ['Esc', '回首页'], ['M', '音乐开关'], ['N', '音效开关'], ['H', '显示按键']]) { const d = document.createElement('div'); d.innerHTML = `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`; $('keys').append(d); }
+    }
+    marks() { const A = CT.audio; for (const [b, on, t] of [[this.bMusic, A.musicOn, '音乐'], [this.bSound, A.fxOn, '音效']]) { b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', t + (on ? '：开' : '：关')); } }
+    toggle(what) { const A = CT.audio, m = what === 'music', on = !(m ? A.musicOn : A.fxOn); m ? A.setMusic(on) : A.setFx(on); store.set(what, on ? '1' : '0'); this.marks(); this.say((m ? '音乐' : '音效') + (on ? '开了' : '关了'), 1400); }
+    say(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(this.sayT); this.sayT = setTimeout(() => t.classList.remove('show'), ms); }
+    setMode(m) { if (this.mode === m) return; this.mode = m; document.body.classList.toggle('touch', m === 'touch'); $('hint').textContent = this.home.flat ? '点一块手巾，交给猫' : '点手巾选玩具，点小窗去后院' + (m === 'touch' ? '' : '，也可以按 1 到 8'); if (m === 'mouse' && this.toy && !this.room) this.showLegend(8); }
+    openTray(on) { const t = $('tray'); clearTimeout(this.trayT); t.classList.toggle('open', on); $('seal').setAttribute('aria-expanded', on); if (on) { $('toast').classList.remove('show'); this.trayT = setTimeout(() => this.openTray(false), 6000); } }
+    showLegend(s) { const L = $('legend'); L.classList.add('show'); clearTimeout(this.legendT); if (!this.pinned) this.legendT = setTimeout(() => L.classList.remove('show'), s * 1000); }
+    toggleLegend() { const L = $('legend'), on = !(this.pinned && L.classList.contains('show')); this.pinned = on; on ? this.showLegend(0) : L.classList.remove('show'); }
+    showHelp() { const d = $('help'); if (!d.open) d.showModal(); d.scrollTop = 0; }
+    async full() {
+      const d = document; try { if (d.fullscreenElement || d.webkitFullscreenElement) await (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { await (root.requestFullscreen || root.webkitRequestFullscreen).call(root); if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {}); } } catch { this.say('这里不能全屏，可以把网页单独打开再试'); }
+    }
+    async awake() { try { if (navigator.wakeLock && !this.lock) { this.lock = await navigator.wakeLock.request('screen'); this.lock.addEventListener('release', () => { this.lock = null; }); } } catch { this.lock = null; } }
+
+    /* ---- scenes ---- */
+    mount(i) {
+      this.toy?.leave?.(); const def = CT.toys[i]; this.index = i; CT.yardAway(); this.toy = def.make(this); this.lay(); this.toy.enter(); if (def.scene) this.picture(); this.swapped = this.time; this.settle = this.time; document.body.dataset.scene = def.id; document.body.style.background = def.ground; document.querySelector('meta[name=theme-color]').content = def.ground; CT.audio.start(def.id); this.touches.clear(); [...$('legend').children].forEach(b => { if (b.dataset.code) b.lastChild.textContent = def.keys[KEYS[b.dataset.code]]; }); this.hash('#' + def.id); this.gl.style.visibility = def.gl ? 'visible' : 'hidden';
+    }
+    hash(h) { try { history.replaceState(null, '', h || location.pathname + location.search); } catch { /* embedded page */ } }
+    arrived() { document.body.classList.remove('busy'); const def = CT.toys[this.index]; this.settle = this.time; if (this.mode === 'mouse') { this.say(def.tip, 4200); this.showLegend(9); } else this.say('交给猫吧，按住右上角 1 秒打开菜单', 3600); }
+    open(i, at) {
+      if (!CT.toys[i] || this.busy || (this.toy && !this.room && this.index === i)) return; if (!this.can(i)) { this.say('这台设备画不出后院', 2200); return; } document.activeElement?.blur?.(); document.body.classList.add('busy'); this.openTray(false); const covered = () => { this.room = false; this.mount(i); }, done = () => this.arrived();
+      if (this.calm) { covered(); done(); } else if (this.room) this.home.open(i, at, covered, done); else this.home.swap(i, covered, done);
+    }
+    next() { const n = CT.toys.length; let i = (this.index + 1) % n; if (!this.can(i)) i = (i + 1) % n; this.open(i); }
+    goHome() {
+      if (this.busy || this.room) return; document.body.classList.add('busy'); this.openTray(false); $('toast').classList.remove('show'); const covered = () => { this.room = true; this.home.fresh = true; this.toy?.leave?.(); this.toy = null; document.body.dataset.scene = 'home'; document.body.style.background = ''; document.querySelector('meta[name=theme-color]').content = '#f8f6f0'; CT.audio.start('home'); this.hash(''); this.gl.style.visibility = 'hidden'; }, done = () => { document.body.classList.remove('busy'); };
+      if (this.calm) { covered(); done(); } else this.home.close(this.index, covered, done);
+    }
+    act(name) { if (!this.toy || this.room || this.busy) return; this.swapped = this.time; this.toy.act(name); const b = $('legend').querySelector(`[data-code="${Object.keys(KEYS).find(k => KEYS[k] === name)}"]`); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 160); }
+
+    /* ---- input ---- */
+    listen() {
+      const A = CT.audio, wake = () => { A.unlock(); this.awake(); }, own = e => e.target.closest && e.target.closest('.ui, dialog');
+      for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wake, { passive: true });
+      addEventListener('pointerdown', e => {
+        this.setMode(e.pointerType === 'mouse' ? 'mouse' : 'touch'); const x = e.clientX, y = e.clientY; if (this.room) { this.touches.set(e.pointerId, { x, y }); if (!own(e) && this.home.onCat(x, y)) this.home.pet(); return; } if (own(e) || this.busy || !this.toy || e.button > 0) return;
+        const u = this.u, r = e.pointerType === 'mouse' ? 20 * u : clamp(Math.max(e.width || 0, e.height || 0) / 2, 22, 58); this.touches.set(e.pointerId, { x, y }); if (e.pointerType === 'mouse') Object.assign(this.mouse, { x, y, last: this.time, inside: true }); this.toy.last = { x, y, t: this.toy.t }; this.toy.paw({ x, y, r, id: e.pointerId, kind: e.pointerType });
+      });
+      addEventListener('pointermove', e => {
+        const x = e.clientX, y = e.clientY, mouse = e.pointerType === 'mouse', q = this.touches.get(e.pointerId); if (mouse && (e.movementX || e.movementY || x !== this.mouse.x || y !== this.mouse.y)) this.setMode('mouse');
+        if (this.room) { const from = mouse ? this.mouse : q; if (from && (mouse ? this.mouse.inside : true)) this.home.move(x, y, x - from.x, y - from.y); this.home.over = mouse ? this.home.hit(x, y) : -1; } else if (q && this.toy && !this.busy) this.toy.pawMove({ id: e.pointerId, x, y }); if (q) { q.x = x; q.y = y; } if (mouse) { const inside = !own(e); if (x !== this.mouse.x || y !== this.mouse.y || !inside) Object.assign(this.mouse, { x, y, last: inside ? this.time : -99, inside: inside || this.room }); }
+      });
+      const up = e => { if (this.touches.delete(e.pointerId) && this.toy && !this.room) this.toy.pawUp(e.pointerId); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.mouse.inside = false; this.home.over = -1; } });
+      /* a paw must not scroll, zoom, select or call up menus */
+      const stop = e => { if (e.cancelable && !(e.target.closest && e.target.closest('dialog'))) e.preventDefault(); }; for (const t of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart', 'dragstart', 'wheel']) document.addEventListener(t, stop, { passive: false }); this.stage.addEventListener('touchstart', e => { if (!this.room) e.preventDefault(); }, { passive: false });
+      /* the corner needs a one-second press by touch, a plain click by mouse */
+      const seal = $('seal'); let hold = 0, touched = -9e9; const end = tell => { if (!hold) return; clearTimeout(hold); hold = 0; seal.classList.remove('hold'); if (tell) this.say('按住 1 秒打开菜单', 1800); };
+      seal.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; touched = performance.now(); if ($('tray').classList.contains('open')) { this.openTray(false); return; } seal.classList.add('hold'); clearTimeout(hold); hold = setTimeout(() => { end(false); this.openTray(true); }, 920); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) seal.addEventListener(t, () => end(t === 'pointerup')); seal.addEventListener('click', () => { if (performance.now() - touched < 1600) return; this.openTray(!$('tray').classList.contains('open')); seal.blur(); });
+      $('tray').addEventListener('pointermove', () => { if (!this.room) this.openTray(true); }); $('help').addEventListener('click', e => { if (e.target === $('help')) { const b = $('help').getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) $('help').close(); } });
+      addEventListener('keydown', e => {
+        if (e.metaKey || e.ctrlKey || e.altKey || $('help').open) return; const c = e.code, on = document.activeElement, control = on && on.closest && on.closest('.ui') && on.tagName === 'BUTTON', n = /^(?:Digit|Numpad)([1-8])$/.exec(c);
+        if (n) { if (!e.repeat) this.open(n[1] - 1); return; } if (c === 'KeyM') { if (!e.repeat) this.toggle('music'); return; } if (c === 'KeyN') { if (!e.repeat) this.toggle('sound'); return; } if (c === 'Escape') { if (this.room) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } else this.goHome(); return; }
+        if (this.room || !this.toy) return; if (this.mode !== 'mouse') this.setMode('mouse'); if (c === 'KeyH') { this.toggleLegend(); return; } if (KEYS[c]) { if (c === 'Space' && control) return; e.preventDefault(); if (!e.repeat) this.act(KEYS[c]); }
+      });
+      let queued = 0; addEventListener('resize', () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => this.resize()); }); addEventListener('hashchange', () => { const i = CT.toys.findIndex(t => t.id === location.hash.slice(1)); if (i >= 0) this.open(i); });
+      document.addEventListener('visibilitychange', () => { const h = document.hidden; A.sleep(h); this.mouse.inside = false; this.touches.clear(); if (!h) { this.last = performance.now(); if (A.engine) this.awake(); } });
+      for (const [c, back] of [[this.gl, () => { this.glx = new CT.GL(this.gl); if (this.toy && CT.toys[this.index].gl) this.mount(this.index); }], [$('home'), () => { this.home.setup(); this.home.tex = []; this.home.wallT = this.home.catT = null; this.home.ready = false; }]]) { c.addEventListener('webglcontextlost', e => e.preventDefault()); c.addEventListener('webglcontextrestored', back); }
+    }
+
+    /* ---- size and speed ---- */
+    lay() { const { w, h, dpr } = this; for (const c of [this.bg, this.gl, this.fg]) { const a = Math.round(w * dpr), b = Math.round(h * dpr); if (c.width !== a || c.height !== b) { c.width = a; c.height = b; if (c === this.bg) this.ahead = ''; } } if (!this.toy) return; if (!CT.toys[this.index].scene) { CT.yardPause(); this.ahead = ''; } this.toy.resize(w, h, this.u); this.cb.setTransform(dpr, 0, 0, dpr, 0, 0); this.toy.paint(this.cb); }
+    resize() {
+      const w = innerWidth, h = innerHeight; if (!w || !h) return; this.w = w; this.h = h; this.dpr = Math.max(.75, Math.min(devicePixelRatio || 1, 2, Math.sqrt(9.4e6 / (w * h))) * this.scale); this.u = clamp(Math.min(w * .75, h) / 1000, .42, 1.5); this.home.resize(w, h, this.u); this.lay(); [...$('cloths').children].forEach((b, i) => { const r = this.home.rects[i]; b.style.cssText = !r ? 'display:none' : `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`; });
+    }
+    /* If frames keep arriving late, draw fewer pixels rather than fewer frames. */
+    pace(ms) { if (this.time - (this.settle || 0) < 2 || ms > 200) { this.late = 0; return; } this.late = damp(this.late || 0, ms > 21 ? 1 : 0, .8, ms / 1000); if (this.late > .55 && this.dpr > 1) { this.scale *= .82; this.settle = this.time; this.late = 0; this.resize(); } }
+    picture() { const c = this.cf; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.w, this.h); this.toy.draw(c); }
+    step(dt) {
+      this.time += dt; const { home, toy } = this;
+      if (toy && !this.room) { toy.update(dt); if (!this.human && this.time - this.swapped > (CT.toys[this.index].every || 75) && !this.busy) { this.swapped = this.time; toy.act('swap'); } this.picture(); const j = this.jolt.step(dt), on = Math.abs(j) > .08; if (on || this.shook) { this.stage.style.transform = on ? `translate3d(${(j * .7).toFixed(2)}px,${j.toFixed(2)}px,0) scale(1.012)` : ''; this.shook = on; } }
+      /* while the home screen is up, the yard behind the window is made ready bit by bit */
+      if (this.room && !home.moving && !home.flat && this.time > 1.4 && !CT.yardAhead(5, this)) this.settle = this.time;
+      const seen = this.room || !!home.moving; if (seen) { home.update(dt); home.draw(this.room); } if (seen !== this.hung) { this.hung = seen; $('home').style.visibility = seen ? 'visible' : 'hidden'; } /* the pane of the window: seen on the home screen, and on the way through */
+      const pane = !home.hatch ? 0 : this.room ? 2 : home.moving && home.moving.window ? 1 : 0; if (pane !== this.pane) { this.pane = pane; home.pane.style.visibility = pane ? 'visible' : 'hidden'; $('fg').style.visibility = pane > 1 ? 'hidden' : 'visible'; }
+      const steer = this.human && !this.room; if (steer !== this.steer) { this.steer = steer; document.body.classList.toggle('steer', steer); }
+    }
+    run() { this.last = performance.now(); this.step(1 / 60); document.body.classList.remove('boot'); const f = now => { requestAnimationFrame(f); const ms = now - this.last; this.last = now; if (this.paused || document.hidden) return; this.pace(ms); this.step(clamp(ms / 1000, 0, .05)); }; requestAnimationFrame(f); }
+  }
+  window.app = CT.app = new App(); app.run();
+}
