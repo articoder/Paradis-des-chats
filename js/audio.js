@@ -196,6 +196,12 @@
     tick() { const e = A.engine; if (!e || !e.tune || e.c.state !== 'running') return; const now = e.c.currentTime; if (e.next < now - .2) e.next = now + .05; if (!A.musicOn) { e.next = Math.max(e.next, now); return; } while (e.next < now + .28) e.advance(); },
     setMusic(on) { A.musicOn = on; if (A.engine && on) A.engine.next = Math.max(A.engine.next || 0, A.engine.c.currentTime + .05); A.level(on ? A.volume * (A.engine?.S?.gain || 1) : 0, .3); },
     setFx(on) { A.fxOn = on; const e = A.engine; if (e) for (const g of [e.fx.gain, e.fxroom().gain]) g.setTargetAtTime(on ? 1 : 0, e.c.currentTime, .03); },
+    /* Rain and wind in the yard: noise that swells and fades. There is no thunder, for cats do not like it. */
+    air(rain, wind) {
+      const e = A.engine; if (!e || A.still || e.c.state !== 'running' || !e.sky && rain < .02 && wind < .3) return; const c = e.c, t = c.currentTime;
+      if (!e.sky) { const lay = (type, f, q, rate) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = e.noise; s.loop = true; s.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(e.fx); s.start(); return { b, g }; }; e.sky = { high: lay('highpass', 3000, .3, 1), low: lay('bandpass', 820, .5, .83), wind: lay('bandpass', 420, .9, .61), at: 0 }; }
+      if (t - e.sky.at < .12 && rain + wind > 0) return; e.sky.at = t; const { high, low, wind: w } = e.sky; high.g.gain.setTargetAtTime(.010 * rain ** .6, t, .5); low.g.gain.setTargetAtTime(.030 * rain ** .8, t, .5); w.g.gain.setTargetAtTime(.055 * Math.max(0, wind - .2) ** 1.5, t, .6); w.b.frequency.setTargetAtTime(300 + 420 * wind, t, .6);
+    },
     sleep(hidden) { const e = A.engine; if (!e) return; hidden ? e.c.suspend().catch(() => {}) : e.c.resume().catch(() => {}); },
     Engine, FXS, SCENES, TRIM,
   };

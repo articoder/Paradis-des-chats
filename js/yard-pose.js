@@ -1,4 +1,4 @@
-/* The postures of the cats in the yard, in the words of js/yard-cat.js. */
+/* The postures of the cats in the yard, in the words of js/yard-bones.js. */
 {
   const { pose } = CT.catBones, P = CT.poses = {}, air = { f: 1 };
   P.stand = pose({});

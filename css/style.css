@@ -51,6 +51,15 @@ body.busy #bar, body.busy #legend { opacity: 0; visibility: hidden; }
 body[data-scene="home"] #tray .toy-only { display: none; }
 body.touch #tray .mouse-only { display: none; }
 
+/* time, weather and temperature in the yard */
+#almanac { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); display: grid; grid-template-columns: 34px auto auto; align-items: baseline; column-gap: 8px; padding: 8px 15px 9px 10px; line-height: 1.25; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; pointer-events: none; transition: opacity .35s var(--out); }
+body:not([data-scene="yard"]) #almanac, body.busy #almanac, #almanac:not(.told) { opacity: 0; visibility: hidden; }
+#almanac i { grid-row: span 2; align-self: center; height: 32px; }
+#almanac svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#almanac b { font: 800 20px/1.25 var(--round); font-variant-numeric: tabular-nums; }
+#almanac span { font-size: 14px; white-space: nowrap; }
+#almanac span:nth-of-type(1) { font-size: 15px; }
+
 /* key legend */
 #legend { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; width: max-content; max-width: calc(100vw - 32px); padding: 6px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; opacity: 0; visibility: hidden; transform: translate(-50%, 16px); transition: opacity .3s var(--out), transform .4s var(--out), visibility 0s .3s; }
 #legend.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .3s var(--out), transform .4s var(--out); }

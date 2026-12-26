@@ -2,27 +2,31 @@
    its way to another; walking plants the paws one by one on the floor. What it does is written as a
    story told step by step (a generator), so that "go there, turn round, lie down" reads like that. */
 {
-  const { TAU, clamp, lerp, smooth, damp, rand, pick, chance, noise, ease, Spring, wrapAngle } = CT, { IX, LEG, Bones, vec: { on, turnBy } } = CT.catBones, P = CT.poses, S = CT.yardSet, V = CT.yardView;
+  const { TAU, clamp, lerp, smooth, damp, rand, pick, chance, noise, ease, Spring, wrapAngle } = CT, { IX, LEG, Bones } = CT.catBones, P = CT.poses, S = CT.yardSet, V = CT.yardView;
   /* in the yard everybody is a little larger than life */
   const BIG = 1.24, RAD = 180 / Math.PI, level = z => (z < S.EDGE ? S.FLOOR : 0), seen = deg => (deg + 36) / RAD;
   /* v: centimetres a second; f: steps a second; duty: the part of a step a paw stays down; off: when each paw begins (hind left, hind right, fore left, fore right) */
-  const GAIT = { walk: { v: 42, f: 1.5, duty: .62, off: [0, .5, .25, .75], lift: 2.6, turn: 2.6 }, trot: { v: 96, f: 2.5, duty: .47, off: [0, .5, .5, 0], lift: 3.6, turn: 4 }, run: { v: 205, f: 3.2, duty: .3, off: [0, .1, .5, .6], lift: 5, turn: 6 }, creep: { v: 20, f: 1.05, duty: .7, off: [0, .5, .25, .75], lift: 1.8, turn: 2 } };
+  const GAIT = { walk: { v: 42, f: 2.2, duty: .62, off: [0, .5, .25, .75], lift: 2.6, turn: 2.6 }, trot: { v: 96, f: 3.3, duty: .47, off: [0, .5, .5, 0], lift: 3.6, turn: 4 }, run: { v: 205, f: 3.8, duty: .3, off: [0, .1, .5, .6], lift: 5, turn: 6 }, creep: { v: 20, f: 1.4, duty: .7, off: [0, .5, .25, .75], lift: 1.8, turn: 2 } };
   /* what has to be walked round, as circles: upstairs and in the garden */
   const ROUND = CT.yardRound = { up: [[-44, -92, 72], [126, 40, 33], [186, 82, 15], [74, -146, 20], [-103, 19, 25], [77, 82, 13]], down: [[120, 150, 32], [-79, 146, 46], [62, 268, 26], [-4, 111, 42], [-174, 148, 20], [226, 132, 42], [262, 214, 20], [190, 330, 20], [300, 330, 40], [-250, 168, 40]] };
   /* postures in which the face is raised a little, towards whoever looks down into the yard */
   const UP = new Set([P.stand, P.sit, P.loaf, P.crouch, P.duck, P.tuck, P.wake]);
+  /* to the left and to the right of the opening there are paper doors between the room and the veranda */
+  const doors = CT.yardDoors = x => x < S.OPEN[0] + 8 || x > S.OPEN[1] - 8;
+  /* a place in the room that the doors hide */
+  const SLANT = CT.yardView.right[2] / CT.yardView.right[0], hidden = (x, z) => z < 0 && (x + z * SLANT < S.OPEN[0] + 18 || x + z * SLANT > S.OPEN[1] - 18);
   const route = (ax, az, bx, bz, list, up, deep = 0) => {
     const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1; let hit = null, at = 2; for (const c of list) { const [x, z, r] = c; if (Math.hypot(bx - x, bz - z) < r || Math.hypot(ax - x, az - z) < r) continue; const t = clamp(((x - ax) * dx + (z - az) * dz) / l2); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < r && t < at) { at = t; hit = c; } } if (!hit || deep > 3) return [[bx, bz]];
-    const [x, z, r] = hit; let nx = ax + dx * at - x, nz = az + dz * at - z, m = Math.hypot(nx, nz); if (m < .5) { nx = -dz; nz = dx; m = Math.hypot(nx, nz); } let px = x + nx / m * (r + 6), pz = z + nz / m * (r + 6); if (up ? pz > 78 : pz < 106) { px = x - nx / m * (r + 6); pz = z - nz / m * (r + 6); } return [...route(ax, az, px, pz, list, up, deep + 1), ...route(px, pz, bx, bz, list, up, deep + 1)];
+    const [x, z, r] = hit; let nx = ax + dx * at - x, nz = az + dz * at - z, m = Math.hypot(nx, nz); if (m < .5) { nx = -dz; nz = dx; m = Math.hypot(nx, nz); } let px = x + nx / m * (r + 6), pz = z + nz / m * (r + 6); if (up ? pz > 78 : pz < 106) { px = x - nx / m * (r + 6); pz = z - nz / m * (r + 6); } /* on the veranda it stays on the veranda, and in the room in the room, for there are paper doors between them: then rather round the other side, narrow as it may be */ if (up && (az >= 0 && bz >= 0 ? pz < 13 : az <= 0 && bz <= 0 && (pz > -13 || hidden(px, pz) && !hidden(2 * x - px, 2 * z - pz)))) { px = 2 * x - px; pz = clamp(2 * z - pz, S.WALL + 34, 78); } return [...route(ax, az, px, pz, list, up, deep + 1), ...route(px, pz, bx, bz, list, up, deep + 1)];
   };
 
   class Cat {
     constructor(yard, id) {
-      const def = CT.yardCats[id]; Object.assign(this, { yard, id, def, s: def.size * BIG, x: 0, y: 0, z: 0, h: 0, lift: 0, t: rand(60), dt: 1 / 60, v0: Float64Array.from(P.stand), v: Float64Array.from(P.stand), from: P.stand, to: P.stand, k: 1, dur: .4, rig: new Bones(), speed: 0, want: 0, aim: 0, turn: 0, g: GAIT.walk, phase: 0, afoot: false, grip: 0, tilt: 0, shut: 0, sleep: 0, yawn: 0, gaze: [0, 0], pupil: 1, breath: 0, low: [.60, .55, .66], high: [1.12, 1.08, 1], look: null, ly: new Spring(0, 130, 19), lp: new Spring(0, 130, 19), ears: [new Spring(0, 420, 13), new Spring(0, 420, 13)], ear: [0, 0], bow: 0, trail: 0, twitch: rand(1, 5), blinkAt: rand(1, 5), slow: 0, mood: .25, lick: 0, wig: 0, kick: 0, bite: 0, mode: 'idle', warm: 1 });
-      this.paws = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, y: 0, swing: false, fx: 0, fz: 0 })); this.held = [0, 1, 2, 3].map(() => [0, 0, 0]);
+      const def = CT.yardCats[id]; Object.assign(this, { yard, id, def, s: def.size * BIG, x: 0, y: 0, z: 0, h: 0, lift: 0, t: rand(60), dt: 1 / 60, v0: Float64Array.from(P.stand), v: Float64Array.from(P.stand), from: P.stand, to: P.stand, k: 1, dur: .4, rig: new Bones(), speed: 0, want: 0, aim: 0, turn: 0, g: GAIT.walk, phase: 0, afoot: false, grip: 0, tilt: 0, shut: 0, sleep: 0, yawn: 0, gaze: [0, 0], breath: 0, look: null, ly: new Spring(0, 130, 19), lp: new Spring(0, 130, 19), ears: [new Spring(0, 420, 13), new Spring(0, 420, 13)], ear: [0, 0], bow: 0, trail: 0, twitch: rand(1, 5), blinkAt: rand(1, 5), slow: 0, mood: .25, lick: 0, wig: 0, kick: 0, bite: 0, mode: 'idle', warm: 1, flight: null });
+      this.paws = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, y: 0, swing: false, fx: 0, fz: 0 }));
     }
     /* put down somewhere, already in a posture */
-    set(x, z, deg, posture, y = level(z)) { Object.assign(this, { x, z, y, h: seen(deg), aim: seen(deg), lift: 0, speed: 0, want: 0, afoot: false, grip: 0, k: 1, to: posture, from: posture }); this.v0.set(posture); this.v.set(posture); this.plant(); return this; }
+    set(x, z, deg, posture, y = level(z)) { Object.assign(this, { x, z, y, side: 0, h: seen(deg), aim: seen(deg), lift: 0, speed: 0, want: 0, afoot: false, grip: 0, k: 1, to: posture, from: posture }); this.v0.set(posture); this.v.set(posture); this.plant(); return this; }
     take(posture, dur = .45) { this.from = Float64Array.from(this.v0); this.to = posture; this.k = 0; this.dur = dur; if (posture !== P.stand) this.afoot = false; }
     home(i, out) { const k = LEG[i], c = Math.cos(this.h), s = Math.sin(this.h), x = P.stand[k] * this.s, z = P.stand[k + 2] * (i % 2 ? 1 : -1) * this.s; out[0] = this.x + c * x - s * z; out[1] = this.z + s * x + c * z; return out; }
     plant() { const o = []; this.paws.forEach((p, i) => { this.home(i, o); p.x = o[0]; p.z = o[1]; p.y = 0; p.swing = false; }); }
@@ -33,7 +37,7 @@
 
     /* ---------- one moment ---------- */
     update(dt) {
-      this.dt = dt; this.t += dt; const { v0, v, t, s } = this; if (this.later && !this.air) { const [g, m] = this.later; this.later = null; this.tell(g, m); } if (this.story) { const g = this.story; if (g.next().done && this.story === g) this.story = null; } if (!this.air && this.lift > 0 && !this.held_) this.lift = Math.max(0, this.lift - 90 * dt);
+      this.dt = dt; this.t += dt; const { v0, v, t, s } = this; if (this.flight && this.flight.next().done) this.flight = null; if (this.later && !this.air) { const [g, m] = this.later; this.later = null; this.tell(g, m); } if (this.story) { const g = this.story; if (g.next().done && this.story === g) this.story = null; } if (!this.air && this.lift > 0 && !this.held_) this.lift = Math.max(0, this.lift - 90 * dt);
       this.k = Math.min(1, this.k + dt / this.dur); const e = ease.inOut(this.k); for (let i = 0; i < v0.length; i++) v[i] = v0[i] = this.from[i] + (this.to[i] - this.from[i]) * e;
       this.walk(dt);
       const add = (k, x) => { v[IX[k]] += x; }, awake = 1 - clamp(v0[IX.shut] * v0[IX.sleep] * 1.6), G = this.g;
@@ -55,13 +59,9 @@
       let yaw = 0, rise = UP.has(this.to) ? .17 * awake : 0; if (this.look && awake > .5 && v0[IX.level] > .5) { const c = this.rig.head, X = this.x + c[0] * s, Y = this.y + this.lift + c[1] * s, Z = this.z + c[2] * s, l = this.look.eye || this.look, dx = l.x - X, dz = l.z - Z, dy = (l.y ?? 0) - Y; yaw = clamp(wrapAngle(Math.atan2(dz, dx) - this.h), -1.35, 1.35); rise = clamp(Math.atan2(dy, Math.hypot(dx, dz)) + rise * .7, this.to === P.sit ? -.22 : -.5, .7); }
       this.ly.to = yaw; this.lp.to = rise; const Y = this.ly.step(dt), R = this.lp.step(dt); add('hy', Y * RAD); add('ny', Y * RAD * .45); add('hp', R * RAD * .8); add('nk', R * RAD * .3); this.gaze[0] = clamp((yaw - Y) * 2.4, -1, 1); this.gaze[1] = clamp((R - rise) * 2, -1, 1);
       this.twitch -= dt; if (this.twitch < 0) { this.twitch = rand(1.6, 6); pick(this.ears).kick(rand(4, 9)); } this.ear[0] = this.ears[0].step(dt); this.ear[1] = this.ears[1].step(dt);
-      if (t > this.blinkAt) { this.blinkAt = t + rand(2.2, 6); this.blink0 = t; this.blinkFor = chance(.25) ? .7 : .17; } const b = clamp((t - (this.blink0 ?? -9)) / (this.blinkFor || .17)); this.shut = clamp(Math.max(v[IX.shut], smooth(0, .3, b) * (1 - smooth(.65, 1, b)))); this.sleep = clamp(v[IX.sleep]); this.yawn = clamp(v[IX.yawn]); this.pupil = damp(this.pupil, 1 + .32 * clamp(v[IX.wide]) + .14 * this.mood, 6, dt);
-      const w = this.warm = damp(this.warm, this.z < 0 ? 1 : this.z < S.EDGE ? .45 : 0, 3, dt); this.low[0] = lerp(.60, .66, w); this.low[1] = lerp(.62, .53, w); this.low[2] = lerp(.78, .54, w); this.high[0] = lerp(1.08, 1.12, w); this.high[1] = lerp(1.09, 1.05, w); this.high[2] = lerp(1.11, .95, w);
-      this.edge = this.z < S.EDGE ? [-400, S.EDGE] : [S.EDGE, 900]; this.bones();
-    }
-    bones() {
-      const { v, s, held } = this, c = Math.cos(this.h), q = Math.sin(this.h); for (let i = 0; i < 4; i++) { const k = LEG[i], z = v[k + 2] * (i % 2 ? 1 : -1), g = held[i], p = this.paws[i]; g[0] = c * v[k] - q * z; g[1] = v[k + 1] + (i < 2 ? 1.9 : 2); g[2] = q * v[k] + c * z; if (this.grip > 0) { g[0] = lerp(g[0], (p.x - this.x) / s, this.grip); g[1] = lerp(g[1], p.y / s + (i < 2 ? 1.9 : 2), this.grip); g[2] = lerp(g[2], (p.z - this.z) / s, this.grip); v[k + 1] = lerp(v[k + 1], p.y / s, this.grip); } }
-      this.rig.solve(v, this.h, held, this.ear);
+      if (t > this.blinkAt) { this.blinkAt = t + rand(2.2, 6); this.blink0 = t; this.blinkFor = chance(.25) ? .7 : .17; } const b = clamp((t - (this.blink0 ?? -9)) / (this.blinkFor || .17)); this.shut = clamp(Math.max(v[IX.shut], smooth(0, .3, b) * (1 - smooth(.65, 1, b)))); this.sleep = clamp(v[IX.sleep]); this.yawn = clamp(v[IX.yawn]);
+      this.warm = damp(this.warm, this.z < 0 ? 1 : this.z < S.EDGE ? .45 : 0, 3, dt);
+      this.rig.solve(v, this.h);
     }
     /* paws that stand stay where they are; the others swing to where the body will be when they come down */
     walk(dt) {
@@ -76,25 +76,33 @@
     }
 
     /* ---------- small things to do ---------- */
-    /* a new story starts at once, or after the landing when the cat is in the air; a partner is let go */
-    tell(story, mode) { if (this.air) { this.later = [story, mode]; return this; } const m = this.mate; if (m) { this.mate = m.mate = null; m.still(); if (!m.air) m.story = null; } this.still(); if (this.claim && this.claim !== this.spot && this.claim.by === this) this.claim.by = null; this.claim = this.goal = null; this.aside_ = false; if (mode) this.mode = mode; this.story = story; return this; }
-    still() { this.lick = this.wig = this.kick = this.bite = this.knead = 0; this.tilt = 0; this.want = 0; this.punch = null; }
+    /* a new story starts at once, or after the landing when the cat is in the air; a partner is let go, and if it is in the air it still comes down */
+    tell(story, mode) { if (this.air) { this.later = [story, mode]; return this; } const m = this.mate; if (m) { this.mate = m.mate = null; m.still(); m.story = null; } this.still(); if (this.claim && this.claim !== this.spot && this.claim.by === this) this.claim.by = null; this.claim = this.goal = null; this.aside_ = false; if (mode) this.mode = mode; this.story = story; return this; }
+    still() { this.lick = this.wig = this.kick = this.bite = this.knead = 0; this.tilt = 0; this.want = 0; this.punch = null; this.held_ = false; }
     *wait(s) { for (let t = 0; t < s; t += this.dt) yield; }
     *be(posture, dur = .45, hold = 0) { this.take(posture, dur); yield* this.wait(dur + hold); }
     /* up on its feet, from whatever it was doing */
     *rise() { if (this.v0[IX.level] < .5 || Math.abs(this.v0[IX.roll]) > 25) { yield* this.be(P.loaf, .5); } if (this.to !== P.stand || this.k < 1) yield* this.be(P.stand, this.lying ? .5 : .28); this.afoot = true; }
     *face(h, near = .08) { if (!this.afoot) yield* this.rise(); this.aim = h; for (let i = 0; i < 160 && Math.abs(wrapAngle(h - this.h)) > near; i++) yield; }
+    /* where to go through the opening: the shortest way on which nobody lies */
+    gate(x, round) {
+      let best = null; for (let g = S.OPEN[0] + 22; g <= S.OPEN[1] - 22; g += 9.5) { let s = Math.abs(this.x - g) + Math.abs(x - g); for (const [a, b, r] of round) if (Math.abs(b) < 60) for (const z of [-14, 0, 14]) { const d = r === 28 ? this.yard.gap(g - a, z - b) - 38 : Math.hypot(g - a, z - b) - r; if (d < 0) s += 130 - d * 4; } if (!best || s < best[0]) best = [s, g]; } return best[1];
+    }
     *go(x, z, gait = 'walk', near = 5) {
-      [x, z] = this.yard.inside(x, z); if (!this.afoot) yield* this.rise(); this.g = GAIT[gait]; const up = this.z < S.EDGE, path = [], round = this.yard.blocks(this, up, gait === 'run'); if (up && (this.z < 0) !== (z < 0)) { const gx = clamp(lerp(this.x, x, .5), S.OPEN[0] + 22, S.OPEN[1] - 18); path.push(...route(this.x, this.z, gx, 0, round, up), ...route(gx, 0, x, z, round, up)); } else path.push(...route(this.x, this.z, x, z, round, up));
-      let best = 1e9, wait = 0, tries = 0; for (let i = 0; i < path.length; i++) { const [px, pz] = path[i], last = i === path.length - 1; best = 1e9; for (let n = 0; n < 700; n++) { const dx = px - this.x, dz = pz - this.z, d = Math.hypot(dx, dz); if (d < (last ? near : 15)) break; if (d < best - 2.5) { best = d; wait = 0; } else if ((wait += this.dt) > .9) { wait = 0; if (++tries > 3) { this.want = 0; return; } const a = Math.atan2(dz, dx) + (tries % 2 ? 1 : -1) * 1.25, sx = this.x + Math.cos(a) * 44, sz = this.z + Math.sin(a) * 44; path.splice(i, path.length - i, [sx, up ? clamp(sz, S.WALL + 40, 78) : Math.max(sz, 106)], ...route(sx, sz, x, z, this.yard.blocks(this, up), up)); i--; break; } this.aim = Math.atan2(dz, dx); const off = Math.abs(wrapAngle(this.aim - this.h)), G = this.g; if (gait === 'run' && this.speed > 110 && off < .5) { const o = this.over_(); if (o) { yield* this.leap(...o, { high: 14, set: 0, quick: true, land: P.land, soft: .01 }); this.take(P.stand, .12); this.afoot = true; this.speed = G.v * .8; continue; } } this.want = G.v * (last ? clamp(d / (G.v * .3) + .16, 0, 1) : 1) * (off > 1.3 ? .1 : off > .6 ? .5 : 1); if (last && d < 14 && off > 1.4) break; yield; } } this.want = 0;
+      [x, z] = this.yard.inside(x, z); if (!this.afoot) yield* this.rise(); this.g = GAIT[gait]; const up = this.z < S.EDGE, path = [], round = this.yard.blocks(this, up, gait === 'run'); if (up && (this.z < 0) !== (z < 0)) { const gx = this.gate(x, round); /* right through the opening before it turns off to the side */ const q = z < 0 ? -14 : 14; path.push(...route(this.x, this.z, gx, -q, round, up), [gx, q], ...route(gx, q, x, z, round, up)); } else path.push(...route(this.x, this.z, x, z, round, up));
+      let best = 1e9, wait = 0, tries = 0; for (let i = 0; i < path.length; i++) { const [px, pz] = path[i], last = i === path.length - 1; best = 1e9; for (let n = 0; n < 700; n++) { const dx = px - this.x, dz = pz - this.z, d = Math.hypot(dx, dz); if (d < (last ? near : 15)) break; if (d < best - 2.5) { best = d; wait = 0; } else if ((wait += this.dt) > .9) { wait = 0; if (++tries > 3) { this.want = 0; return; } const a = Math.atan2(dz, dx) + (tries % 2 ? 1 : -1) * 1.25, sx = this.x + Math.cos(a) * 44, sz = this.z + Math.sin(a) * 44; path.splice(i, path.length - i, [sx, up ? (doors(sx) ? this.z >= 0 ? clamp(sz, 13, 78) : clamp(sz, S.WALL + 40, -13) : clamp(sz, S.WALL + 40, 78)) : Math.max(sz, 106)], ...route(sx, sz, x, z, this.yard.blocks(this, up), up)); i--; break; } this.aim = Math.atan2(dz, dx); const off = Math.abs(wrapAngle(this.aim - this.h)), G = this.g; if (gait === 'run' && this.speed > 110 && off < .5) { const o = this.over_(); if (o) { yield* this.leap(...o, { high: 14, set: 0, quick: true, land: P.land, soft: .01 }); this.take(P.stand, .12); this.afoot = true; this.speed = G.v * .8; continue; } } this.want = G.v * (last ? clamp(d / (G.v * .3) + .16, 0, 1) : 1) * (off > 1.3 ? .1 : off > .6 ? .5 : 1); if (last && d < 14 && off > 1.4) break; yield; } } this.want = 0;
     }
     /* somebody lies in the way of a running cat: where to land after a jump over them */
     over_() { const c = Math.cos(this.h), q = Math.sin(this.h); for (const o of this.yard.cats) { if (o === this || o === this.mate || !o.lying || o.afoot || o.air || Math.abs(o.y - this.y) > 9) continue; const dx = o.x - this.x, dz = o.z - this.z, d = dx * c + dz * q, w = Math.abs(dx * q - dz * c); if (d > 24 && d < 54 && w < 23) { const x = this.x + c * (d + 44), z = this.z + q * (d + 44); if (z < S.EDGE === this.z < S.EDGE && this.yard.clear(x, z, [this, o]) > -8) return [x, z]; } } return null; }
     /* a jump: gather, fly, land on soft paws */
     *leap(x, z, o = {}) {
-      const { y = level(z), high = 9, set = .2, land = P.crouch, soft = .1 } = o, a = Math.atan2(z - this.z, x - this.x); if (Math.abs(wrapAngle(a - this.h)) > .3 && !o.quick) yield* this.face(a, .2); this.want = 0; if (set) yield* this.be(P.crouch, set); this.vacate(); const x0 = this.x, z0 = this.z, y0 = this.y + this.lift, d = Math.hypot(x - x0, z - z0), top = Math.max(y0, y) + high * 1.7 + Math.abs(y - y0) * .3, T = o.time || .24 + d / 400 + Math.abs(y - y0) / 260;
-      this.air = true; this.afoot = false; this.h = this.aim = d > 6 ? this.h + wrapAngle(a - this.h) : this.h; this.take(P.leap, .13); this.yard.hop(this); let down = false; for (let t = 0; ;) { t += this.dt; const u = Math.min(1, t / T); this.x = lerp(x0, x, u); this.z = lerp(z0, z, u); const Y = (1 - u) ** 2 * y0 + 2 * u * (1 - u) * top + u * u * y, vy = 2 * ((1 - u) * (top - y0) + u * (y - top)) / T, g = Math.min(Y, o.y !== undefined && u > .6 ? y : u < .15 ? y0 : level(this.z)); this.y = g; this.lift = Y - g; this.tilt = clamp(Math.atan2(vy, d / T) * RAD * .62, -38, 42); if (u > .6 && !down) { down = true; this.take(P.land, .15); } if (u >= 1) break; yield; }
-      this.x = x; this.z = z; this.y = y; this.lift = 0; this.air = false; this.plant(); this.yard.thud(this); this.take(land, .09); for (let t = 0; t < soft; t += this.dt) { this.tilt = damp(this.tilt, 0, 20, this.dt); yield; } this.tilt = 0;
+      const { set = .2, soft = .1 } = o, a = Math.atan2(z - this.z, x - this.x); if (Math.abs(wrapAngle(a - this.h)) > .3 && !o.quick) yield* this.face(a, .2); this.want = 0; if (set) yield* this.be(P.crouch, set); this.vacate(); this.air = true; this.afoot = false; this.flight = this.fly(x, z, o); while (this.air) yield; for (let t = 0; t < soft; t += this.dt) { this.tilt = damp(this.tilt, 0, 20, this.dt); yield; } this.tilt = 0;
+    }
+    /* The flight belongs to the cat and not to the story that asked for it: a cat comes down again even when the story is broken off halfway. */
+    *fly(x, z, o) {
+      const { y = level(z), high = 9, land = P.crouch } = o, x0 = this.x, z0 = this.z, y0 = this.y + this.lift, d = Math.hypot(x - x0, z - z0), a = Math.atan2(z - z0, x - x0), top = Math.max(y0, y) + high * 1.7 + Math.abs(y - y0) * .3, T = o.time || .24 + d / 400 + Math.abs(y - y0) / 260;
+      this.h = this.aim = d > 6 ? this.h + wrapAngle(a - this.h) : this.h; this.take(P.leap, .13); this.yard.hop(this); let down = false; for (let t = 0; ;) { t += this.dt; const u = Math.min(1, t / T); this.x = lerp(x0, x, u); this.z = lerp(z0, z, u); const Y = (1 - u) ** 2 * y0 + 2 * u * (1 - u) * top + u * u * y, vy = 2 * ((1 - u) * (top - y0) + u * (y - top)) / T, g = Math.min(Y, o.y !== undefined && u > .6 ? y : u < .15 ? y0 : level(this.z)); this.y = g; this.lift = Y - g; this.tilt = clamp(Math.atan2(vy, d / T) * RAD * .62, -38, 42); if (u > .6 && !down) { down = true; this.take(P.land, .15); } if (u >= 1) break; yield; }
+      this.x = x; this.z = z; this.y = y; this.lift = 0; this.air = false; this.plant(); this.yard.thud(this); this.take(land, .09);
     }
     /* anywhere in the yard, up or down the veranda on the way */
     *travel(x, z, gait = 'walk', near = 5) {

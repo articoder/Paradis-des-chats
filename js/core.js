@@ -2,7 +2,7 @@
 /* Shared maths, springs, drawing helpers and the cartoon effects used by every toy.
    Everything hangs off one global object so that the page also runs from a plain
    folder (file://), where ES modules are blocked. */
-const CT = { toys: [], art: {} };
+const CT = { toys: [], art: {}, /* the mark that build.mjs has put behind the address of this script; the pictures get the same */ mark: (document.currentScript.src.match(/\?.*/) || [''])[0] };
 {
   const TAU = Math.PI * 2;
   const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
