@@ -40,6 +40,8 @@
   /* ---------- the clock ---------- */
   /* `ahead`: how far somebody has turned it on. When it is turned on, or other weather is asked for, the hours or the clouds hurry past. */
   let ahead = 0, clock = Date.now() / 1000, rush = null, blend = null, state = null, asleep = 0; const parts = CT.yardLight.names, real = () => Date.now() / 1000 + ahead, hold = () => { ahead = clock - Date.now() / 1000; }, /* while the page slept or somebody was elsewhere, the yard has gone on */ catchUp = () => { if (rush && performance.now() - asleep > 1500) { ahead += rush.b - rush.a; rush = null; } if (!rush && real() - clock > 4) { clock = real(); state = null; } };
+  /* the minutes at which each part of the day looks its best, for when nobody touches anything: each is shown for about a minute, then the hours hurry on to the next */
+  const SHOWN = [410, 560, 715, 900, 1070, 1180, 1390], STAY = 62; let stay = 0;
   const Sky = CT.yardSky = {
     kinds: KINDS, at, weather, season,
     get now() { catchUp(); return state ||= at(clock); }, get clock() { catchUp(); return clock; }, get hurry() { catchUp(); return !!(rush || blend); },
@@ -49,6 +51,7 @@
     },
     /* on to the next part of the day; answers its name */
     turnDay() { catchUp(); hold(); const m = (((rush ? rush.b : clock) % DAY) + DAY) % DAY / HOUR, i = parts.findIndex(([h]) => h > m + .01), [h, name] = i < 0 ? parts[0] : parts[i], b = (rush ? rush.b : clock) + ((h - m + 24) % 24) * HOUR + 1; rush = { a: clock, b, t: 0, T: clamp((b - clock) / 110, 1.6, 4) }; return name; },
+    tour(on, dt) { if (!on) { stay = 0; /* somebody is there again: the hours come to rest where they are */ if (rush?.auto) { hold(); rush = { a: clock, b: clock + 9, t: 0, T: .7 }; } return; } if (rush || (stay -= dt) > 0) return; stay = STAY; catchUp(); hold(); const m = ((clock % DAY) + DAY) % DAY, to = SHOWN.find(q => q > m + 20) ?? SHOWN[0] + DAY, b = clock + to - m; rush = { a: clock, b, t: 0, T: clamp((b - clock) / 70, 3.4, 6), auto: true }; },
     /* to the next kind of weather that the season allows, for the rest of this day; answers its name */
     turnWeather() { catchUp(); const s = season(), list = IDS.filter(k => KINDS[k].odds[s]), d = Math.floor((rush ? rush.b : clock) / DAY), id = list[(list.indexOf(weather(d)) + 1) % list.length]; Sky.ask(id, d); return KINDS[id].name; },
     ask(id, d = Math.floor(clock / DAY)) { blend = { from: { ...Sky.now }, t: 0, T: 3.2 }; asked.set(d, id); if (asked.size > 40) asked.delete(asked.keys().next().value); state = null; },
@@ -56,8 +59,10 @@
     set(minute) { clock += minute - ((clock % DAY) + DAY) % DAY; hold(); rush = blend = state = null; },
     /* what the clock shows, as people write it */
     get time() { const m = Math.floor(((Sky.clock % DAY) + DAY) % DAY); return `${String(m / HOUR | 0).padStart(2, '0')}:${String(m % HOUR).padStart(2, '0')}`; }, get part() { return parts[CT.yardLight.part(((Sky.clock % DAY) + DAY) % DAY)][1]; },
+    /* the day in Kyoto, month and day as one number */
+    get date() { const d = kyoto(); return (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); },
     /* degrees in Kyoto at this hour of the yard, and whether they were measured or are only what is usual there in this month */
-    get degrees() { const h = ((Sky.clock % DAY) + DAY) % DAY / HOUR, i = h | 0, T = warmth(); return { value: Math.round(lerp(T.hours[i], T.hours[(i + 1) % 24], h - i)) + 0, usual: T.usual }; },
+    get degrees() { const h = ((Sky.clock % DAY) + DAY) % DAY / HOUR, i = h | 0, T = warmth(); let v = lerp(T.hours[i], T.hours[(i + 1) % 24], h - i); if (T.usual) { /* what is usual there goes with the weather of the yard: colder under rain clouds, about freezing while it snows, hotter in the great heat */ const s = Sky.now, low = Math.min(...T.hours), snow = clamp(s.fall / KINDS.snow.fall); v = lerp(v - (v - low) * .45 * clamp(s.dark) + 3 * clamp(s.heat), Math.min(v, .6 + (v - low) * .14), snow); } return { value: Math.round(v) + 0, usual: T.usual }; },
   };
 
   /* ---------- the temperature ---------- */

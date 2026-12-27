@@ -17,6 +17,7 @@ body { position: fixed; inset: 0; color: var(--ink); font: 500 15px/1.6 var(--ro
 /* until the first frame is drawn the page is only its wall colour, then everything comes up together */
 body.boot #home, body.boot #bar, body.boot #hint { opacity: 0; }
 body.steer #stage { cursor: none; }
+body.grab #stage { cursor: grabbing; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 4px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -60,10 +61,21 @@ body:not([data-scene="yard"]) #almanac, body.busy #almanac, #almanac:not(.told) 
 #almanac span { font-size: 14px; white-space: nowrap; }
 #almanac span:nth-of-type(1) { font-size: 15px; }
 
+/* nearer and farther, in the yard */
+#lens { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: grid; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 3px; transition: opacity .3s var(--out); }
+body:not([data-scene="yard"]) #lens, body.busy #lens, body.touch #lens { opacity: 0; visibility: hidden; }
+#lens button { width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; transition: background-color .15s; }
+#lens button:hover { background: rgba(38, 50, 74, .07); }
+#lens button:active { background: rgba(38, 50, 74, .13); }
+#lens svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 /* key legend */
 #legend { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; width: max-content; max-width: calc(100vw - 32px); padding: 6px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; opacity: 0; visibility: hidden; transform: translate(-50%, 16px); transition: opacity .3s var(--out), transform .4s var(--out), visibility 0s .3s; }
 #legend.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .3s var(--out), transform .4s var(--out); }
 body.touch #legend, body[data-scene="home"] #legend { display: none; }
+/* in the yard it leaves room for the three buttons at the right */
+body[data-scene="yard"] #legend { max-width: calc(100vw - 164px); }
+@media (max-width: 760px) { body[data-scene="yard"] #legend { left: 16px; max-width: calc(100vw - 98px); transform: translate(0, 16px); } body[data-scene="yard"] #legend.show { transform: none; } }
 #legend button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 9px; border-radius: 7px; font-size: 15px; white-space: nowrap; }
 #legend button:hover { background: rgba(38, 50, 74, .07); }
 kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; padding: 0 7px; font: 800 13px/1 var(--round); color: var(--ink); background: #fffefb; border: 1px solid rgba(38, 50, 74, .3); border-bottom-width: 3px; border-radius: 6px; transition: transform .08s, background-color .2s; }

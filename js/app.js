@@ -4,17 +4,19 @@
   const { clamp, damp, Spring } = CT, $ = id => document.getElementById(id), root = document.documentElement;
   const KEYS = { Space: 'catch', KeyA: 'call', KeyS: 'wiggle', KeyD: 'dash', KeyF: 'hide', KeyW: 'swap', KeyE: 'sky' };
   const CAP = { Space: '空格', KeyA: 'A', KeyS: 'S', KeyD: 'D', KeyF: 'F', KeyW: 'W', KeyE: 'E' };
+  /* in the yard: nearer, farther, back to the first view, and to the four sides */
+  const LENS = { Equal: 'in', NumpadAdd: 'in', Minus: 'out', NumpadSubtract: 'out', Digit0: 'home', Numpad0: 'home', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
   const store = { get(k, d) { try { return localStorage.getItem('cat-toys.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('cat-toys.' + k, v); } catch { /* private window */ } } };
   const svg = (paths, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths.split('|').map(d => `<path d="${d}"/>`).join('')}${extra}</svg>`, SLASH = '<path class="slash" d="M4 4l16 16"/>';
   const ICON = {
     home: svg('M4 11.5 12 4.5l8 7|M6.5 10v9.5h11V10|M10.3 19.5v-5h3.4v5'), swap: svg('M4 8.5h14l-3.4-3.6|M20 15.5H6l3.4 3.6'), sky: svg('M7.4 18.5a3.9 3.9 0 0 1 .3-7.8 5.2 5.2 0 0 1 10 1.3 3.3 3.3 0 0 1-.2 6.5z|M8.2 7.6a3.4 3.4 0 0 1 5-1.3M9.9 2.6v1M4.9 4.6l.7.7M3.6 9.4h1'), keys: svg('M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z|M7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M8.6 14h6.8'),
-    music: svg('M9 17.5V6.2l10-2v11.3|M9 17.5a2.6 2.3 0 1 1-5.2 0 2.6 2.3 0 0 1 5.2 0z|M19 15.5a2.6 2.3 0 1 1-5.2 0 2.6 2.3 0 0 1 5.2 0z', SLASH), sound: svg('M4 9.8v4.4h3.4l4.6 3.9V5.9L7.4 9.8z|M15.4 9.4a3.7 3.7 0 0 1 0 5.2|M18 6.9a7.2 7.2 0 0 1 0 10.2', SLASH), full: svg('M4 9V4h5|M15 4h5v5|M20 15v5h-5|M9 20H4v-5'), help: svg('M9 9.3a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.1-1.5 2.2|M12 17.6h.01'),
+    music: svg('M9 17.5V6.2l10-2v11.3|M9 17.5a2.6 2.3 0 1 1-5.2 0 2.6 2.3 0 0 1 5.2 0z|M19 15.5a2.6 2.3 0 1 1-5.2 0 2.6 2.3 0 0 1 5.2 0z', SLASH), sound: svg('M4 9.8v4.4h3.4l4.6 3.9V5.9L7.4 9.8z|M15.4 9.4a3.7 3.7 0 0 1 0 5.2|M18 6.9a7.2 7.2 0 0 1 0 10.2', SLASH), in: svg('M12 5.5v13|M5.5 12h13'), out: svg('M5.5 12h13'), full: svg('M4 9V4h5|M15 4h5v5|M20 15v5h-5|M9 20H4v-5'), help: svg('M9 9.3a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.1-1.5 2.2|M12 17.6h.01'),
   };
 
   class App {
     constructor() {
       this.bg = $('bg'); this.gl = $('gl'); this.fg = $('fg'); this.stage = $('stage'); this.cb = this.bg.getContext('2d'); this.cf = this.fg.getContext('2d'); this.glx = new CT.GL(this.gl);
-      this.time = 0; this.mouse = { x: 0, y: 0, last: -99, inside: false }; this.touches = new Map(); this.jolt = new Spring(0, 900, 22); this.scale = 1; this.room = true; this.toy = null; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.pinned = false;
+      this.time = 0; this.rest = 0; this.mouse = { x: 0, y: 0, last: -99, inside: false }; this.touches = new Map(); this.jolt = new Spring(0, 900, 22); this.scale = 1; this.room = true; this.toy = null; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.pinned = false;
       CT.audio.musicOn = store.get('music', '1') === '1'; CT.audio.fxOn = store.get('sound', '1') === '1'; this.home = new CT.Home(this, $('home')); this.furnish(); this.setMode(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'mouse' : 'touch'); this.listen(); this.resize();
       if (document.fonts && document.fonts.load) Promise.all(['500', '800'].map(w => document.fonts.load(`${w} 40px "Chiron GoRound TC"`, '妹宝小乐园'))).then(f => { if (f.flat().length) this.home.refresh(); }).catch(() => {});
       const id = location.hash.slice(1), i = CT.toys.findIndex(t => t.id === id); if (i >= 0 && this.can(i)) { this.room = false; this.mount(i); }
@@ -34,8 +36,9 @@
       if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) this.bFull.hidden = true; if (this.bFull.hidden) this.bFull.style.display = 'none'; this.marks();
       CT.toys.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', t.name); b.onclick = e => this.open(i, e.detail ? { x: e.clientX, y: e.clientY } : null); b.onfocus = () => { if (b.matches(':focus-visible')) this.home.over = i; }; b.onblur = () => { this.home.over = -1; }; $('cloths').append(b); });
       const L = $('legend'); for (const code in KEYS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.code = code; b.innerHTML = `<kbd>${CAP[code]}</kbd><span></span>`; b.onclick = () => { this.act(KEYS[code]); this.showLegend(8); b.blur(); }; L.append(b); }
+      for (const [id, text, icon] of [['in', '放大', 'in'], ['out', '缩小', 'out'], ['home', '回到原来的画面', 'home']]) { const b = document.createElement('button'); b.type = 'button'; b.title = text; b.setAttribute('aria-label', text); b.innerHTML = ICON[icon]; b.onclick = () => { this.toy?.lens?.(id, true); b.blur(); }; $('lens').append(b); }
       for (const [k, t, run] of [['1–8', '换玩具', () => this.next()], ['Esc', '回首页', () => this.goHome()]]) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${k}</kbd><span>${t}</span>`; b.onclick = () => { run(); b.blur(); }; L.append(b); }
-      for (const [k, t] of [['空格', '被抓到'], ['A', '叫一声'], ['S', '抖一抖'], ['D', '突然跑开'], ['F', '躲起来'], ['W', '换一种样子'], ['E', '换后院的天气'], ['1–7', '换玩具'], ['8', '去后院'], ['Esc', '回首页'], ['M', '音乐开关'], ['N', '音效开关'], ['H', '显示按键']]) { const d = document.createElement('div'); d.innerHTML = `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`; $('keys').append(d); }
+      for (const [k, t] of [['空格', '被抓到'], ['A', '叫一声'], ['S', '抖一抖'], ['D', '突然跑开'], ['F', '躲起来'], ['W', '换一种样子'], ['E', '换后院的天气'], ['+ −', '后院放大缩小'], ['0', '后院回到原样'], ['1–7', '换玩具'], ['8', '去后院'], ['Esc', '回首页'], ['M', '音乐开关'], ['N', '音效开关'], ['H', '显示按键']]) { const d = document.createElement('div'); d.innerHTML = `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`; $('keys').append(d); }
     }
     marks() { const A = CT.audio; for (const [b, on, t] of [[this.bMusic, A.musicOn, '音乐'], [this.bSound, A.fxOn, '音效']]) { b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', t + (on ? '：开' : '：关')); } }
     toggle(what) { const A = CT.audio, m = what === 'music', on = !(m ? A.musicOn : A.fxOn); m ? A.setMusic(on) : A.setFx(on); store.set(what, on ? '1' : '0'); this.marks(); this.say((m ? '音乐' : '音效') + (on ? '开了' : '关了'), 1400); }
@@ -55,7 +58,7 @@
       this.toy?.leave?.(); const def = CT.toys[i]; this.index = i; CT.yardAway(); this.toy = def.make(this); this.lay(); this.toy.enter(); if (def.scene) this.picture(); this.swapped = this.time; this.settle = this.time; document.body.dataset.scene = def.id; document.body.style.background = def.ground; document.querySelector('meta[name=theme-color]').content = def.ground; CT.audio.start(def.id); this.touches.clear(); [...$('legend').children].forEach(b => { const name = KEYS[b.dataset.code]; if (!name) return; b.style.display = def.keys[name] ? '' : 'none'; b.lastChild.textContent = def.keys[name] || ''; }); this.bSky.style.display = def.keys.sky ? '' : 'none'; this.bSwap.lastChild.textContent = def.scene ? def.keys.swap : '换一种'; this.hash('#' + def.id); this.gl.style.visibility = def.gl ? 'visible' : 'hidden';
     }
     hash(h) { try { history.replaceState(null, '', h || location.pathname + location.search); } catch { /* embedded page */ } }
-    arrived() { document.body.classList.remove('busy'); const def = CT.toys[this.index]; this.settle = this.time; if (this.mode === 'mouse') { this.say(def.tip, 4200); this.showLegend(9); } else this.say('交给猫吧，按住右上角 1 秒打开菜单', 3600); }
+    arrived() { document.body.classList.remove('busy'); const def = CT.toys[this.index]; this.settle = this.time; if (this.mode === 'mouse') { this.say(def.tip, 4200); this.showLegend(9); } else this.say(def.tipTouch || '交给猫吧，按住右上角 1 秒打开菜单', 3600); }
     open(i, at) {
       if (!CT.toys[i] || this.busy || (this.toy && !this.room && this.index === i)) return; if (!this.can(i)) { this.say('这台设备画不出后院', 2200); return; }
       /* the pictures of the yard are still on their way: the window opens by itself as soon as they are here */
@@ -72,7 +75,8 @@
 
     /* ---- input ---- */
     listen() {
-      const A = CT.audio, wake = () => { A.unlock(); this.awake(); }, own = e => e.target.closest && e.target.closest('.ui, dialog');
+      const A = CT.audio, wake = () => { A.unlock(); this.awake(); }, own = e => e.target.closest && e.target.closest('.ui, dialog'), here = () => { this.rest = 0; };
+      for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(t, here, { passive: true, capture: true });
       for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wake, { passive: true });
       addEventListener('pointerdown', e => {
         this.setMode(e.pointerType === 'mouse' ? 'mouse' : 'touch'); const x = e.clientX, y = e.clientY; if (this.room) { this.touches.set(e.pointerId, { x, y }); if (!own(e) && this.home.onCat(x, y)) this.home.pet(); return; } if (own(e) || this.busy || !this.toy || e.button > 0) return;
@@ -85,6 +89,10 @@
       const up = e => { if (this.touches.delete(e.pointerId) && this.toy && !this.room) this.toy.pawUp(e.pointerId); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.mouse.inside = false; this.home.over = -1; } });
       /* a paw must not scroll, zoom, select or call up menus */
       const stop = e => { if (e.cancelable && !(e.target.closest && e.target.closest('dialog'))) e.preventDefault(); }; for (const t of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart', 'dragstart', 'wheel']) document.addEventListener(t, stop, { passive: false }); this.stage.addEventListener('touchstart', e => { if (!this.room) e.preventDefault(); }, { passive: false });
+      /* the wheel, and two fingers on a trackpad: whoever draws them apart sends a wheel with ctrl */
+      document.addEventListener('wheel', e => { const { toy } = this; if (this.room || this.busy || !toy || !toy.wheel || own(e)) return; const m = [1, 33, 400][e.deltaMode] || 1, dy = e.deltaY * m, dx = e.deltaX * m; if (e.ctrlKey) toy.wheel({ x: e.clientX, y: e.clientY, zoom: Math.exp(-clamp(dy, -40, 40) * .012) }); else if (Math.abs(dx) > Math.abs(dy)) toy.wheel({ x: e.clientX, y: e.clientY, dx, dy }); else { /* one notch of a mouse on a Mac is a very small and crooked number */ const n = Math.abs(dy) >= 4 && Math.abs(dy) < 60 && dy % 1 ? 4 : 1; toy.wheel({ x: e.clientX, y: e.clientY, zoom: Math.exp(-clamp(dy * n, -140, 140) * .0024) }); } }, { passive: true });
+      /* Safari tells it in its own way */
+      let spread = 1; document.addEventListener('gesturestart', () => { spread = 1; }); document.addEventListener('gesturechange', e => { const { toy } = this; if (this.room || this.busy || !toy || !toy.wheel || this.touches.size) return; toy.wheel({ x: e.clientX, y: e.clientY, zoom: e.scale / spread }); spread = e.scale; });
       /* the corner needs a one-second press by touch, a plain click by mouse */
       const seal = $('seal'); let hold = 0, touched = -9e9; const end = tell => { if (!hold) return; clearTimeout(hold); hold = 0; seal.classList.remove('hold'); if (tell) this.say('按住 1 秒打开菜单', 1800); };
       seal.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; touched = performance.now(); if ($('tray').classList.contains('open')) { this.openTray(false); return; } seal.classList.add('hold'); clearTimeout(hold); hold = setTimeout(() => { end(false); this.openTray(true); }, 920); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) seal.addEventListener(t, e => { if (e.pointerType !== 'mouse') touched = performance.now(); end(t === 'pointerup'); }); seal.addEventListener('click', () => { if (performance.now() - touched < 1600) return; this.openTray(!$('tray').classList.contains('open')); seal.blur(); });
@@ -92,7 +100,7 @@
       addEventListener('keydown', e => {
         if (e.metaKey || e.ctrlKey || e.altKey || $('help').open) return; const c = e.code, on = document.activeElement, control = on && on.closest && on.closest('.ui') && on.tagName === 'BUTTON', n = /^(?:Digit|Numpad)([1-8])$/.exec(c);
         if (n) { if (!e.repeat) this.open(n[1] - 1); return; } if (c === 'KeyM') { if (!e.repeat) this.toggle('music'); return; } if (c === 'KeyN') { if (!e.repeat) this.toggle('sound'); return; } if (c === 'Escape') { if (this.room) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } else this.goHome(); return; }
-        if (this.room || !this.toy) return; if (this.mode !== 'mouse') this.setMode('mouse'); if (c === 'KeyH') { this.toggleLegend(); return; } if (KEYS[c]) { if (c === 'Space' && control) return; e.preventDefault(); if (!e.repeat) this.act(KEYS[c]); }
+        if (this.room || !this.toy) return; if (this.mode !== 'mouse') this.setMode('mouse'); if (c === 'KeyH') { this.toggleLegend(); return; } if (LENS[c] && this.toy.lens && !this.busy) { e.preventDefault(); this.toy.lens(LENS[c]); return; } if (KEYS[c]) { if (c === 'Space' && control) return; e.preventDefault(); if (!e.repeat) this.act(KEYS[c]); }
       });
       let queued = 0; addEventListener('resize', () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => this.resize()); }); addEventListener('hashchange', () => { const i = CT.toys.findIndex(t => t.id === location.hash.slice(1)); if (i >= 0) this.open(i); });
       document.addEventListener('visibilitychange', () => { const h = document.hidden; A.sleep(h); this.mouse.inside = false; this.touches.clear(); if (!h) { this.last = performance.now(); if (A.engine) this.awake(); } });
@@ -108,7 +116,7 @@
     pace(ms) { if (this.time - (this.settle || 0) < 2 || ms > 200) { this.late = 0; return; } this.late = damp(this.late || 0, ms > 21 ? 1 : 0, .8, ms / 1000); if (this.late > .55 && this.dpr > 1) { this.scale *= .82; this.settle = this.time; this.late = 0; this.resize(); } }
     picture() { const c = this.cf; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.w, this.h); this.toy.draw(c); }
     step(dt) {
-      this.time += dt; const { home, toy } = this;
+      this.time += dt; this.rest += dt; const { home, toy } = this;
       if (toy && !this.room) { toy.update(dt); if (!this.human && this.time - this.swapped > (CT.toys[this.index].every || 75) && !this.busy) { this.swapped = this.time; toy.act('swap', true); } this.picture(); const j = this.jolt.step(dt), on = Math.abs(j) > .08; if (on || this.shook) { this.stage.style.transform = on ? `translate3d(${(j * .7).toFixed(2)}px,${j.toFixed(2)}px,0) scale(1.012)` : ''; this.shook = on; } }
       /* while the home screen is up, the yard behind the window is made ready bit by bit */
       if (this.room && !home.moving && !home.flat && this.time > 1.4 && !CT.yardAhead(5, this)) this.settle = this.time;
