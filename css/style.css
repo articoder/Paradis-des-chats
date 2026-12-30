@@ -7,6 +7,7 @@
   --round: "Chiron GoRound TC", "Yuanti SC", "Hiragino Maru Gothic ProN", "PingFang SC", sans-serif;
   --text: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --out: cubic-bezier(.22, 1, .36, 1);
+  --foot: max(22px, 3.2vh);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #f8f6f0; }
@@ -15,7 +16,7 @@ body { position: fixed; inset: 0; color: var(--ink); font: 500 15px/1.6 var(--ro
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #home { pointer-events: none; transition: opacity .6s var(--out); }
 /* until the first frame is drawn the page is only its wall colour, then everything comes up together */
-body.boot #home, body.boot #bar, body.boot #hint { opacity: 0; }
+body.boot #home, body.boot #bar, body.boot #hint, body.boot #visits { opacity: 0; }
 body.steer #stage { cursor: none; }
 body.grab #stage { cursor: grabbing; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
@@ -26,8 +27,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #cloths button { position: absolute; border-radius: 6px; }
 body:not([data-scene="home"]) #cloths, body.busy #cloths { display: none; }
 
-#hint { position: absolute; right: max(76px, 5vw); bottom: max(22px, 3.2vh); font-size: 16px; letter-spacing: .06em; color: #5a3a1c; transition: opacity .35s var(--out); pointer-events: none; }
-body:not([data-scene="home"]) #hint, body.busy #hint { opacity: 0; }
+/* the two lines on the floor: what to do, and under it in small letters how many visits there have been (js/visits.js) */
+#hint, #visits { position: absolute; right: max(76px, 5vw); bottom: var(--foot); font-size: 16px; letter-spacing: .06em; color: #5a3a1c; transition: opacity .35s var(--out); pointer-events: none; }
+#visits { bottom: calc(var(--foot) - 19px); font-size: 12px; opacity: 0; }
+#visits.on { opacity: 1; }
+body:not([data-scene="home"]) :is(#hint, #visits), body.busy :is(#hint, #visits) { opacity: 0; }
 
 /* corner menu */
 #bar { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; align-items: flex-start; gap: 10px; }
@@ -122,7 +126,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 /* on narrow upright screens the title takes the top, so the menu rests on the floor */
 @media (max-width: 860px) and (orientation: portrait) {
   body[data-scene="home"] #bar { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
-  #hint { display: none; }
+  #hint, #visits { display: none; }
 }
 @media (max-width: 640px) {
   #help { padding: 24px 22px 28px; }
@@ -132,6 +136,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 @media (max-width: 380px) { #tray { max-width: calc(100vw - 88px); padding: 2px; } #tray button { width: 44px; } }
 /* a short window: one slim row of keys, so the toy keeps the room */
 @media (max-height: 560px) {
+  :root { --foot: 28px; }
   #legend { padding: 2px 6px; gap: 0; bottom: 8px; }
   #legend button { min-height: 34px; padding: 0 7px; gap: 5px; font-size: 13px; }
   #legend button:nth-last-child(-n+2) { display: none; }
