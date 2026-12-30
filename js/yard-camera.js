@@ -1,15 +1,15 @@
 /* The window through which one looks at the yard. It can come nearer and go farther away, and move across the picture; it
    never leaves the picture. x and y are the middle of the view in centimetres of the picture, k the pixels for a centimetre. */
 {
-  const { clamp, lerp } = CT, [BX, BY, BW, BH] = CT.yardSet.BOX, MOST = 4.2, WIDE = 940, MIDDLE = -95;
+  const { clamp, lerp, smooth } = CT, [BX, BY, BW, BH] = CT.yardSet.BOX, MOST = 4.2, WIDE = 960, MIDDLE = -20;
   CT.YardCamera = class {
     constructor() { this.x = -300; this.y = MIDDLE; this.k = 1; this.w = this.h = 0; this.goal = null; this.hold = null; this.slip = [0, 0]; this.moved = 0; this.still = true; }
     /* What is seen at first: on a small screen the middle of the house, large enough to play with; the larger the window, the more of the house, until both floors and the garden are there from end to end. */
-    get near() { const high = lerp(660, 980, clamp((this.h - 800) / 640)) + 110 * clamp((this.w / this.h - 1.9) / .4) * clamp((1200 - this.h) / 400); return Math.max(Math.min(this.h / high, this.w / WIDE), this.h / (high + 100), .95); }
+    get near() { const high = lerp(700, 1060, clamp((this.h - 800) / 640)) + 110 * clamp((this.w / this.h - 1.9) / .4) * clamp((1200 - this.h) / 400); return Math.max(Math.min(this.h / high, this.w / WIDE), this.h / (high + 100), .95); }
     get least() { return Math.max(this.w / BW, this.h / BH); }
     get most() { return Math.max(MOST, this.near * 1.4); }
-    /* The middle of the first view: the old room when the window is narrow; from the kitchen to the old room on a tablet; the living room as well on a wide screen, and on a very wide one the whole house. */
-    home() { const k = clamp(this.near, this.least, this.most), W = this.w / k, x = W < 860 ? lerp(-60, -300, clamp((W - 260) / 600)) : W < 1800 ? lerp(-330, -425, clamp((W - 860) / 900)) : lerp(-425, -260, clamp((W - 1800) / 540)); return { k, ...this.inside(x, MIDDLE - (this.h / k - 560) * .3, k) }; }
+    /* The middle of the first view: the old room when the window is narrow; from the kitchen to the old room on a tablet; the garden with its pond as well on a wide screen, and on a very wide one everything from the television to the desk in the study. */
+    home() { const k = clamp(this.near, this.least, this.most), W = this.w / k, x = W < 860 ? lerp(-20, -130, clamp((W - 260) / 600)) : lerp(-130, -350, smooth(900, 1800, W)); return { k, ...this.inside(x, MIDDLE - (this.h / k - 560) * .3, k) }; }
     inside(x, y, k) { const a = this.w / k / 2, b = this.h / k / 2; return { x: BW < 2 * a ? BX + BW / 2 : clamp(x, BX + a, BX + BW - a), y: BH < 2 * b ? BY + BH / 2 : clamp(y, BY + b, BY + BH - b) }; }
     resize(w, h) { const first = !this.w, rate = first ? 0 : this.k / this.near; this.w = w; this.h = h; if (first || !this.moved) Object.assign(this, this.home()); else { this.k = clamp(this.near * rate, this.least, this.most); Object.assign(this, this.inside(this.x, this.y, this.k)); } this.goal = this.hold = null; this.slip = [0, 0]; this.still = false; }
     /* from the window to the picture and back */

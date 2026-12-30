@@ -62,6 +62,32 @@ const CT = { toys: [], art: {}, /* the mark that build.mjs has put behind the ad
     kick(v) { this.v += v; }
   }
 
+  /* A way from where something is to where it is wanted, as living things go it: it begins softly, is quickest half-way and
+     comes to rest softly. If the aim changes meanwhile, it goes on from the place and the speed it has. `round`: angles, the
+     short way round. */
+  class Course {
+    constructor(x = 0, round = false) { this.round = round; this.set(x); }
+    set(x) { this.x = this.to = x; this.v = this.a = this.left = 0; this.began = 0; return x; }
+    /* secs(d): how long a way of the length d takes; least: how far behind an aim it follows that moves on all the time. `began`: how long the way is that begins at this moment */
+    step(to, dt, secs, least = .25, jump = .12) {
+      if (!(dt > 0)) return this.x; const w = this.round ? wrapAngle : v => v, way = w(to - this.x), other = Math.abs(w(to - this.to)) > jump; this.to = to; this.began = other ? Math.abs(way) : 0;
+      const T = this.left = Math.max(least, this.left - dt, other ? secs(Math.abs(way)) : 0); if (dt >= T) return this.set(to);
+      const { v, a } = this, D = way - v * T - a * T * T / 2, V = -v - a * T, A = -a, p = (10 * D - 4 * V * T + A * T * T / 2) / T ** 3, q = (-15 * D + 7 * V * T - A * T * T) / T ** 4, r = (6 * D - 3 * V * T + A * T * T / 2) / T ** 5;
+      this.x = w(this.x + dt * (v + dt * (a / 2 + dt * (p + dt * (q + dt * r))))); this.v = v + dt * (a + dt * (3 * p + dt * (4 * q + dt * 5 * r))); this.a = a + dt * (6 * p + dt * (12 * q + dt * 20 * r)); return this.x;
+    }
+  }
+
+  /* A number that is followed exactly as long as it changes evenly. When it leaps, to another place or to another speed, the leap is not followed: it is made good softly afterwards. most: how much its speed may change within a second before that counts as a leap; rate: how quickly the rest melts away; round: angles, the short way round. */
+  class Steady {
+    constructor() { this.on = false; this.x = this.e = this.v = this.g = this.d = 0; }
+    set(x) { this.on = true; this.x = x; this.e = this.v = this.g = this.d = 0; return x; }
+    step(x, dt, most, rate, round) {
+      if (!this.on) return this.set(x); if (!(dt > 0)) return this.x + this.e; const w = round ? wrapAngle : q => q, d = w(x - this.x) / dt, a = d - this.g;
+      if (Math.abs(a) > most * dt) { if (Math.abs(d - this.d) <= most * dt) { this.v -= a; this.g = d; } else this.e = w(this.e - a * dt); } else this.g = d;
+      this.d = d; this.x = x; const c = this.v + rate * this.e, E = Math.exp(-rate * dt); this.e = (this.e + c * dt) * E; this.v = (this.v - rate * c * dt) * E; return x + this.e;
+    }
+  }
+
   /* ---------- colour ---------- */
   const rgbCache = new Map();
   const rgb = hex => {
@@ -332,5 +358,5 @@ const CT = { toys: [], art: {}, /* the mark that build.mjs has put behind the ad
     }
   }
 
-  Object.assign(CT, { TAU, clamp, lerp, inv, smooth, damp, wrapAngle, dampAngle, rand, pick, chance, seeded, noise, ease, Spring, rgb, mix, alpha, spline, blob, oval, line, starPath, pawPath, FONT, FX, Hand });
+  Object.assign(CT, { TAU, clamp, lerp, inv, smooth, damp, wrapAngle, dampAngle, rand, pick, chance, seeded, noise, ease, Spring, Course, Steady, rgb, mix, alpha, spline, blob, oval, line, starPath, pawPath, FONT, FX, Hand });
 }

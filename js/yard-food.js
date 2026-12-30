@@ -8,7 +8,7 @@
   /* the inner edge of each rim, in points of which 5.612 make a centimetre: 0 water, 1 the blue bowl, 2 the red one */
   const RIM = [[36.4, 17.5], [37.8, 19.1], [38.7, 19.1]];
   /* where they stand: floor, x, z */
-  const PLACES = [[1, 1, -122, 20], [2, 1, -104, 17], [0, 1, -84, 21], [2, 1, -508, -432.4], [0, 1, -486, -428.4], [1, 2, 18, -292], [0, 2, 40, -288]];
+  const PLACES = [[1, 1, -122, 29.3], [2, 1, -104, 26.3], [0, 1, -84, 30.3], [2, 1, -604.5, -617.3], [0, 1, -582.5, -613.3], [1, 2, 18, -311], [0, 2, 40, -307]];
   /* A bowl is filled by dropping one piece after another to the lowest place that is still free; a cat takes them out in the opposite order. */
   const heap = (seed, r1) => {
     const rnd = CT.seeded(seed), r0 = r1 - 6.5, list = []; for (let i = 0; i < FULL; i++) {
@@ -40,6 +40,8 @@
     /* ---- the pictures ---- */
     sheets(im) { this.sheet = im; this.stale = new Set(this.dishes.map(d => d.id)); }
     get fresh() { return this.stale.size > 0; }
+    /* the graphics card starts anew: it has to be given all the bowls again */
+    forget() { this.gl = this.tex = null; for (const d of this.dishes) this.stale.add(d.id); }
     /* where a bowl, or only its front, lies in the picture of all of them */
     cut(d, front) { return [d.id / MANY, front ? .5 : 0, 1 / MANY, .5]; }
     piece(c, kind, group, x, y, size, turn = 0) { const n = kind + (group - 1) * 12; c.save(); c.translate(x, y); c.rotate(turn); c.drawImage(this.sheet, n % 6 * PIECE, SH * 2 + (n / 6 | 0) * PIECE, PIECE, PIECE, -size / 2, -size / 2, size, size); c.restore(); }

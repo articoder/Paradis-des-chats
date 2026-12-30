@@ -4,13 +4,14 @@
 {
   const { rand, chance } = CT, S = CT.yardSet, MAP = CT.yardMap, Sky = CT.yardSky, sfx = CT.sfx, F = S.LEVEL[1], TOP = S.TABLE.h, HOUR = 60;
   /* key, picture, floor, x, y, z; room: how much of the floor it takes up; when: on which days (month and day as one number); hours; hang: it hangs, seen from the front, by its upper edge; sway: the wind moves it */
-  const year = d => d >= 1226 || d <= 115, feast = d => d === 1224 || d === 1225, summer = d => d >= 615 && d <= 910;
+  const year = d => d >= 1226 || d <= 115, feast = d => d === 1224 || d === 1225, summer = d => d >= 615 && d <= 910, winter = d => d >= 1201 || d < 301;
   const THINGS = [
-    { key: 'pine1', id: 'kadomatsu', lv: 0, x: 222, y: 0, z: 642, size: .8, room: 13, when: year }, { key: 'pine2', id: 'kadomatsu', lv: 0, x: 384, y: 0, z: 648, size: .8, room: 13, when: year },
-    { key: 'cakes', id: 'kagami', lv: 1, x: 196, y: F, z: -232, size: 1.15, room: 14, when: year }, { key: 'wreath', id: 'wreath', lv: 1, x: -190, y: F + 142, z: 8.5, size: .74, hang: true, when: year },
-    { key: 'cake', id: 'cake', lv: 1, x: -428, y: TOP, z: -151, when: feast, hours: [14.5, 17], instead: 'sweets' },
-    { key: 'blower', id: 'blower', lv: 1, x: 142, y: F, z: -168, size: .9, room: 17, when: summer }, { key: 'windbell', id: 'windbell', lv: 1, x: 150, y: F + 139, z: 92, size: .9, hang: true, sway: true, when: summer },
-    { key: 'pig', id: 'pig', lv: 1, x: -412, y: F, z: 74, room: 12, when: summer, hours: [17, 24], smoke: true },
+    { key: 'pine1', id: 'kadomatsu', lv: 0, x: 244, y: 0, z: 994, size: .74, room: 13, when: year }, { key: 'pine2', id: 'kadomatsu', lv: 0, x: 434, y: 0, z: 994, size: .74, room: 13, when: year },
+    { key: 'cakes', id: 'kagami', lv: 1, x: 196, y: F, z: -252, size: 1.15, room: 14, when: year }, { key: 'wreath', id: 'wreath', lv: 1, x: -220, y: F + 142, z: 8.5, size: .74, hang: true, when: year },
+    { key: 'heater', id: 'heater', lv: 1, x: 32, y: F, z: -240, size: 1, room: 20, when: winter },
+    { key: 'cake', id: 'cake', lv: 1, x: -477.7, y: TOP, z: -150.7, when: feast, hours: [14.5, 17], instead: 'sweets' },
+    { key: 'blower', id: 'blower', lv: 1, x: 142, y: F, z: -174, size: .9, room: 17, when: summer }, { key: 'windbell', id: 'windbell', lv: 1, x: 150, y: F + 139, z: 104.9, size: .9, hang: true, sway: true, when: summer },
+    { key: 'pig', id: 'pig', lv: 1, x: -459, y: F, z: 85, room: 12, when: summer, hours: [17, 24], smoke: true },
   ];
   const YEAR = {
     /* what the day asks for is put there, and what it does not is taken away */

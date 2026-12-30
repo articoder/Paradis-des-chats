@@ -11,7 +11,7 @@ const scripts = [...html.matchAll(/<script src="([^"?]+)[^"]*"><\/script>/g)].ma
 const code = scripts.map(read), quoted = code.join('\n').match(/'[^'\n]*'|`[^`]*`/g).join('') + (html.match(/<h[123][^>]*>[^<]*|class="close"[^<]*/g) || []).join('');
 const chars = [...new Set([...quoted].filter(c => c > '\u2010' && !'、。，：；“”'.includes(c)))].sort().join('') + '0123456789–ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ';
 const font = 'https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;800&display=swap&text=' + encodeURIComponent(chars);
-const sum = createHash('sha256'); for (const p of [...scripts, 'css/style.css', 'icon.png', ...readdirSync(at('art')).filter(f => f.endsWith('.webp')).sort().map(f => 'art/' + f)]) sum.update(p).update(readFileSync(at(p)));
+const sum = createHash('sha256'); for (const p of [...scripts, 'css/style.css', 'icon.png', ...readdirSync(at('art')).filter(f => /\.(webp|json)$/.test(f)).sort().map(f => 'art/' + f)]) sum.update(p).update(readFileSync(at(p)));
 const mark = sum.digest('hex').slice(0, 8);
 html = html.replace(/(<link id="font" rel="stylesheet" href=")[^"]*/, (_, a) => a + font.replace(/&/g, '&amp;')).replace(/((?:src|href)="(?:js\/[^"?]+|css\/[^"?]+|icon\.png))[^"]*"/g, (_, a) => `${a}?v=${mark}"`);
 writeFileSync(at('index.html'), html);

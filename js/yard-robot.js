@@ -3,9 +3,9 @@
    gives it a box on the ear. */
 {
   const { clamp, damp, rand, pick, chance, wrapAngle } = CT, S = CT.yardSet, MAP = CT.yardMap, P = CT.poses, Sky = CT.yardSky, sfx = CT.sfx, F = S.LEVEL[1], TAU = CT.TAU, HOUR = 60;
-  const STATION = [-337.9, -523.4], HOME = [-337.9, -506.4], FRONT = [-341.9, -474.4], HOURS = [[9.3, 10.8], [14.95, 16.2]], SPEED = 31, R = 17.5, HIGH = 9.4;
+  const STATION = [-379.9, -707.7], HOME = [-379.9, -690.7], FRONT = [-383.9, -658.7], HOURS = [[9.3, 10.8], [14.95, 16.2]], SPEED = 31, R = 17.5, HIGH = 9.4;
   /* along the kitchen, through the hall and the living room, along the veranda and home */
-  const WAY = [[-486, -438], [-622, -344], [-760, -330], [-870, -300], [-900, -200], [-1010, -200], [-1020, -110], [-1150, -150], [-1330, -140], [-1330, 30], [-1080, 26], [-700, 28], [-262, 24], [-262, 52], [-690, 54], [-700, -20], [-712, -238], [-560, -400], [-486, -438]];
+  const WAY = [[-490, -640], [-610, -480], [-740, -440], [-1010, -440], [-1140, -420], [-1160, -290], [-1390, -285], [-1560, -270], [-1742, -230], [-1742, 38], [-1460, 32], [-1000, 34], [-300, 32], [-300, 62], [-990, 64], [-985, -60], [-985, -270], [-740, -390], [-600, -440], [-490, -640]];
 
   class Robot {
     constructor(yard) { Object.assign(this, { yard, x: HOME[0], z: HOME[1], y: F, lv: 1, h: Math.PI / 2, v: 0, t: 0, dt: 1 / 60, out: false, still: 0, story: null }); const b = this; this.eye = { get x() { return b.x; }, y: F + 6, get z() { return b.z; } }; /* a seat like any other, only that it drives away */ this.seat = { id: 'robot', lv: 1, y: F + HIGH, jump: true, high: 4, robot: true, by: null, get x() { return b.x; }, get z() { return b.z; }, get from() { const l = []; for (let i = 0; i < 12; i++) { const a = b.h + i * TAU / 12, x = b.x + Math.cos(a) * 44, z = b.z + Math.sin(a) * 44; if (MAP.free(x, z, 1) > 9) l.push([x, z]); } return l; } }; }

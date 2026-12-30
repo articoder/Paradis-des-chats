@@ -25,6 +25,12 @@
   /* half asleep, and looking up from sleep */
   P.doze = pose({ shut: .82, sleep: .55, hp: -10, nk: -4 }, P.loaf);
   P.wake = pose({ roll: 34, flex: 92, hip: 7.4, nk: 26, hp: 0, hr: 0, level: 1, shut: .3, sleep: 0 }, P.curl);
+  /* on its side with the head up */
+  P.recline = pose({ roll: 60, nk: 24, hp: 0, level: 1, shut: 0, sleep: 0 }, P.side);
+  /* curled up with the head still up; and in both ways of lying the moment in which the eyes grow heavy and the head sinks */
+  /* boxing: forward with the blow, and back from it */
+  P.jab = pose({ hip: 14.6, pitch: 60, nk: -22, hp: -6 }, P.rear); P.dodge = pose({ hip: 14.4, pitch: 72, nk: 2, hp: -12 }, P.rear);
+  P.snug = pose({ shut: 0, sleep: 0 }, P.wake); P.nodside = pose({ nk: 8, hp: -14, shut: .82, sleep: .2 }, P.recline); P.nodcurl = pose({ nk: 8, hp: -14, shut: .82, sleep: .2 }, P.wake);
 }
 /* small variations that belong to one story each */
 {

@@ -46,11 +46,12 @@
     get box() { return this.x + this.w / 2; }
     /* Screen positions with normals. `fly` spreads the cloth over the screen, `lift` raises it out of the way. */
     build(W, H, u) {
-      const { p, o, v, fly, lift, grab } = this;
+      const { p, o, v, fly, lift, grab, way } = this;
       for (let i = 0, k = 0; i < N; i++, k += 3) {
         const f = (i % COLS) / (COLS - 1), g = (i / COLS | 0) / (ROWS - 1), s = 1 + p[k + 2] / (1500 * u); let x = this.box + (p[k] - this.box) * s, y = p[k + 1] + p[k + 2] * .06, z = p[k + 2];
         if (fly > 0) { const d = Math.hypot(f - grab[0], (g - grab[1]) * 1.5) / 1.5, a = clamp(fly * 1.6 - d * .6), e = ease.inOut(a), wave = Math.sin(Math.PI * e); x = lerp(x, W * (f - .07) / .86, e); y = lerp(y, H * (g - .1) / .84, e) - wave * 40 * u; z = lerp(z, 0, e) + wave * (170 + 110 * Math.sin(g * 6.5 + f * 3.2 - fly * 9)) * u; }
         if (lift > 0) { const a = ease.inOut(clamp(lift * 1.32 - g * .32)), wave = Math.sin(Math.PI * clamp(a * 1.05)); y -= a * H * 1.22 - Math.sin(f * 8 + lift * 9 + this.seed) * 30 * u * wave * g; x += Math.sin(g * 7 + lift * 8) * 20 * u * wave; z += Math.sin(f * 15 + g * 3 + lift * 5) * 46 * u * wave * (.35 + g); }
+        /* on the way from the yard: from its place there to the one on this pole */ if (way) { const a = (x - this.x) / this.w, b = (y - this.y) / this.h, { s, wall: F } = way, e = x - F.x0; x = lerp(way.x + way.a * a, F.x + F.a * e, s); y = lerp(way.y + way.b * a + way.d * b, F.y + F.b * e + F.d * (y - F.y0), s); z *= lerp(way.a / this.w, F.a, s); }
         o[k] = x; o[k + 1] = y; o[k + 2] = z;
       }
       for (let r = 0, i = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++, i++) {
@@ -154,11 +155,11 @@ float dapple(vec2 p) {
     }
     setup() {
       this.G = new CT.GL(this.canvas); const G = this.G; if (!G.ok) { this.flat = true; return; } const gl = G.gl; this.flat = false; this.tex = []; this.ready = false;
-      this.wallP = G.program(FLAT_VS, `in vec2 uv, px; out vec4 o; uniform sampler2D tex, umbra; uniform float fall, leafy;${LIGHT}
-void main() { vec4 t = texture(tex, uv); float d = dapple(px) * leafy; t.rgb *= mix(vec3(1.), vec3(.62, .69, .80), texture(umbra, vec2(px.x, size.y - px.y) / size).a * fall); o = vec4(t.rgb * mix(vec3(1.), vec3(.80, .855, .915), d) * mix(vec3(1.), vec3(1.012, 1.004, .985), 1. - d), t.a); }`);
-      this.clothP = G.program('in vec2 pos, uv; in vec3 nor; uniform vec2 size; out vec2 vuv, px; out vec3 n; void main() { vuv = uv; px = pos; n = nor; gl_Position = vec4(pos / size * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }', `in vec2 vuv, px; in vec3 n; out vec4 o; uniform sampler2D tex; uniform vec3 ground; uniform float plain, shadow, bright;${LIGHT}
+      /* `from`, `back`: how the wall lies on the screen while it comes nearer */ this.wallP = G.program('in vec2 pos; uniform vec4 from; uniform vec3 back; uniform vec2 size; out vec2 uv, px, at; void main() { at = pos * size; vec2 q = at - from.xy; px.x = from.z + q.x * back.x; px.y = from.w + (q.y - back.y * (px.x - from.z)) * back.z; uv = px / size; gl_Position = vec4(pos * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }', `in vec2 uv, px, at; out vec4 o; uniform sampler2D tex, umbra; uniform float fall, here, low;${LIGHT}
+void main() { vec2 q = uv; if (q.y > 1.) { float e = 1. - low, k = mod(q.y - 1., 2. * e); q.y = 1. - (k < e ? k : 2. * e - k); } vec4 t = texture(tex, q); float d = dapple(px); t.rgb *= mix(vec3(1.), vec3(.62, .69, .80), texture(umbra, vec2(at.x, size.y - at.y) / size).a * fall); o = vec4(t.rgb * mix(vec3(1.), vec3(.80, .855, .915), d) * mix(vec3(1.), vec3(1.012, 1.004, .985), 1. - d), t.a) * here; }`);
+      this.clothP = G.program('in vec2 pos, uv; in vec3 nor; uniform vec2 size; out vec2 vuv, px; out vec3 n; void main() { vuv = uv; px = pos; n = nor; gl_Position = vec4(pos / size * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }', `in vec2 vuv, px; in vec3 n; out vec4 o; uniform sampler2D tex; uniform vec3 ground, tint; uniform float plain, shadow, bright, here;${LIGHT}
 void main() { vec4 t = texture(tex, vuv); vec3 m = normalize(n), L = vec3(-.52, -.42, .74); float d = dot(m, L) / L.z, k = clamp(d - 1., -.75, .5);
-  vec3 c = mix(t.rgb, ground * t.a, plain); c *= 1. + k * (k < 0. ? vec3(.62, .54, .40) : vec3(.34, .33, .28)); c += c * bright * .10; c *= mix(vec3(1.), vec3(.74, .79, .875), dapple(px) * shadow); o = vec4(c, t.a); }`);
+  vec3 c = mix(t.rgb, ground * t.a, plain); c *= 1. + k * (k < 0. ? vec3(.62, .54, .40) : vec3(.34, .33, .28)); c += c * bright * .10; c *= mix(vec3(1.), vec3(.74, .79, .875), dapple(px) * shadow); o = vec4(c * tint, t.a) * here; }`);
       this.shadeP = G.program('in vec2 pos, a; uniform vec2 size; out vec2 k; void main() { k = a; gl_Position = vec4(pos / size * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }', 'in vec2 k; out vec4 o; void main() { vec2 q = k * k * (3. - 2. * k); o = vec4(0., 0., 0., q.x * q.y); }');
       this.layP = G.program(FLAT_VS, `in vec2 uv, px; out vec4 o; uniform sampler2D umbra; uniform vec2 size; uniform float strength, soft;
 void main() { float a = 0., turn = 6.2832 * fract(52.98292 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); for (int i = 0; i < 14; i++) { float r = sqrt((float(i) + .5) / 14.) * soft, t = float(i) * 2.39996 + turn; a += texture(umbra, (vec2(px.x, size.y - px.y) + vec2(cos(t), sin(t)) * r) / size).a; } a *= strength / 14.; o = vec4(vec3(.23, .30, .42) * a, a); }`);
@@ -193,7 +194,7 @@ void main() { float a = 0., turn = 6.2832 * fract(52.98292 * fract(dot(gl_FragCo
       O.room = Math.min(O.fx / a, (w - O.fx) / a, O.fy / b, (h - O.fy) / b); O.out = Math.max(O.fx / a, (w - O.fx) / a, O.fy / b, (h - O.fy) / b) * 1.04 / f; return O;
     }
     paint() {
-      const { w, h, u, floor, pole, k } = this, d = this.app.dpr, c = this.wall; c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext('2d'), r = seeded(12); x.setTransform(d, 0, 0, d, 0, 0); let g = x.createLinearGradient(0, 0, w * .8, h); g.addColorStop(0, '#fffdf7'); g.addColorStop(.6, '#f8f6f0'); g.addColorStop(1, '#eeeeec'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      this.coat = (this.coat || 0) + 1; const { w, h, u, floor, pole, k } = this, d = this.app.dpr, c = this.wall; c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext('2d'), r = seeded(12); x.setTransform(d, 0, 0, d, 0, 0); let g = x.createLinearGradient(0, 0, w * .8, h); g.addColorStop(0, '#fffdf7'); g.addColorStop(.6, '#f8f6f0'); g.addColorStop(1, '#eeeeec'); x.fillStyle = g; x.fillRect(0, 0, w, h);
       /* trowel marks in the plaster */
       x.lineCap = 'round'; for (let i = 0; i < 240; i++) { const a = r() * TAU, R = (90 + r() * 260) * u; x.strokeStyle = i % 2 ? 'rgba(255,255,255,.16)' : 'rgba(120,118,110,.014)'; x.lineWidth = (14 + r() * 44) * u; x.beginPath(); x.arc(r() * w, r() * floor, R, a, a + .4 + r() * .7); x.stroke(); }
       /* veranda boards, wider towards the viewer */
@@ -221,9 +222,12 @@ void main() { float a = 0., turn = 6.2832 * fract(52.98292 * fract(dot(gl_FragCo
     /* What is seen through the window: the yard on two canvases of its own, and on the pane in front of them the falling snow and
        the screens. Thirty pictures a second are enough here, and none are made while a cloth is on its way. */
     look_(dt) {
-      const O = this.hatch, m = this.moving; if (!O || m && !m.window && !this.fresh) return; const Y = CT.yardWindow(), to = !Y ? 0 : m && m.window || this.over === this.view ? 1 : .8; this.ajar = damp(this.ajar, to, m && m.window ? 16 : 5, dt); this.rest += dt; if (this.rest < 1 / 38 && !this.fresh && Math.abs(this.ajar - to) < .01) return; dt = this.rest; this.rest = 0; this.fresh = false; const { u } = this, x = this.clear(O), d = this.app.dpr; if (Y) Y.behind(x, O, dt, this.app.calm); else { CT.yardAway(); x.fillStyle = '#e4ebf4'; x.fillRect(-9, -9, O.w + 18, O.h + 18); }
+      const O = this.hatch, m = this.moving; if (!O || m && (m.way || !m.window && !this.fresh)) return; const Y = CT.yardWindow(), to = !Y ? 0 : m && m.window || this.over === this.view ? 1 : .8; this.ajar = damp(this.ajar, to, m && m.window ? 16 : 5, dt); this.rest += dt; if (this.rest < 1 / 38 && !this.fresh && Math.abs(this.ajar - to) < .01) return; dt = this.rest; this.rest = 0; this.fresh = false; const { u } = this, x = this.clear(O), d = this.app.dpr; if (Y) Y.behind(x, O, dt, this.app.calm); else { CT.yardAway(); x.fillStyle = '#e4ebf4'; x.fillRect(-9, -9, O.w + 18, O.h + 18); }
       /* flakes that fall close to the window, when it snows */ x.fillStyle = '#ffffff'; for (const f of this.snow.slice(0, Math.round(34 * CT.yardSky.now.fall))) { f.y += f.v * dt * (O.slot ? .7 : 1.3); f.x += Math.sin(this.t * 1.1 + f.s) * .012 * dt + (this.gust || 0) * .05 * dt; if (f.y > 1.04) { f.y = -.04; f.x = rand(); } x.beginPath(); x.arc(((f.x % 1) + 1) % 1 * O.w, f.y * O.h, f.r * u, 0, TAU); x.fill(); }
-      this.depth(x, O, u); const s = this.screen, pw = s.width / d, go = this.ajar * pw * 1.02; for (const [a, dir] of [[-go, -1], [O.w - pw + go, 1]]) { if (this.ajar > .985) break; const e = dir < 0 ? a + pw : a, g = x.createLinearGradient(e, 0, e - dir * 12 * u, 0); g.addColorStop(0, 'rgba(38,42,70,.34)'); g.addColorStop(1, 'rgba(38,42,70,0)'); x.fillStyle = g; x.fillRect(dir < 0 ? e : e - 12 * u, 0, 12 * u, O.h); x.drawImage(s, a, 0, pw, O.h); }
+      this.depth(x, O, u); this.screens(x, O);
+    }
+    screens(x, O) {
+      const { u } = this, d = this.app.dpr, s = this.screen, pw = s.width / d, go = this.ajar * pw * 1.02; for (const [a, dir] of [[-go, -1], [O.w - pw + go, 1]]) { if (this.ajar > .985) break; const e = dir < 0 ? a + pw : a, g = x.createLinearGradient(e, 0, e - dir * 12 * u, 0); g.addColorStop(0, 'rgba(38,42,70,.34)'); g.addColorStop(1, 'rgba(38,42,70,0)'); x.fillStyle = g; x.fillRect(dir < 0 ? e : e - 12 * u, 0, 12 * u, O.h); x.drawImage(s, a, 0, pw, O.h); }
     }
     clear(O) { const c = this.pane, d = this.app.dpr, x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.setTransform(d, 0, 0, d, d * (O.x - O.bx), d * (O.y - O.by)); return x; }
     depth(x, O, u) { for (const [a, b, k, w, h] of [[0, 20 * u, .42, O.w, 20 * u], [14 * u, 0, .34, 14 * u, O.h]]) { const g = x.createLinearGradient(0, 0, a, b); g.addColorStop(0, `rgba(38,42,70,${k})`); g.addColorStop(1, 'rgba(38,42,70,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); } }
@@ -240,11 +244,15 @@ void main() { float a = 0., turn = 6.2832 * fract(52.98292 * fract(dot(gl_FragCo
     }
     seal(x, cx, cy, r) { x.save(); x.translate(cx, cy); x.rotate(-.06); x.fillStyle = RED; x.beginPath(); x.roundRect(-r, -r, r * 2, r * 2, r * .42); x.fill(); x.scale(r * .74, r * .74); x.translate(0, .02); x.fillStyle = PAPER; x.fill(CT.pawPath); x.restore(); }
 
-    /* Textures are made when first needed and again when the size or the font changes. */
-    prepare() {
-      if (this.ready) return; this.ready = true; const px = clamp(this.cw * this.app.dpr * 1.04, 180, 720); this.prints = this.cloths.map(c => print(CT.toys[c.i], c.i, px, this.ratio)); if (this.flat) return; const G = this.G, gl = G.gl; for (const t of this.tex) gl.deleteTexture(t); if (this.wallT) gl.deleteTexture(this.wallT); this.tex = this.prints.map(c => G.image(c)); this.wallT = G.image(this.wall, { mip: false });
+    /* The prints and the wall are made when first needed, and again when the size or the typeface changes. One piece for every call, so that whoever is still in the yard notices nothing of it; answers false when nothing is left to do. */
+    piece() {
+      if (this.ready) return false; const px = clamp(this.cw * this.app.dpr * 1.04, 180, 720), key = [px, this.ratio, this.face || 0].join(), { G, flat } = this, give = (old, im, how) => { if (old) G.gl.deleteTexture(old); const t = G.image(im, how); t.of = im === this.wall ? this.coat : im; return t; }; if (this.key !== key) { this.key = key; this.prints = []; }
+      for (const { i } of this.cloths) { if (!this.prints[i]) { this.prints[i] = print(CT.toys[i], i, px, this.ratio); return true; } if (!flat && this.tex[i]?.of !== this.prints[i]) { this.tex[i] = give(this.tex[i], this.prints[i]); return true; } }
+      if (!flat && this.wallT?.of !== this.coat) { this.wallT = give(this.wallT, this.wall, { mip: false }); return true; }
+      /* a program is put together only when it draws for the first time: that is tried out as well, one after the other, while nobody sees it */ if (!flat && (this.tried || 0) < 4) { this.draw(true, this.tried = (this.tried || 0) + 1); return true; } this.ready = true; return false;
     }
-    refresh() { this.paint(); this.ready = false; }
+    prepare() { this.tried = 4; while (this.piece()); }
+    refresh() { this.face = (this.face || 0) + 1; this.paint(); this.ready = false; }
 
     /* ---- movement ---- */
     move(x, y, dx, dy) { if (this.moving) return; for (const c of this.cloths) if (x > c.x - 60 * this.u && x < c.x + c.w + 60 * this.u && y < c.y + c.h + 60 * this.u) c.push(x, y, dx, dy, 96 * this.u, this.u); this.look = { x, y, t: this.t }; this.speed = Math.hypot(dx, dy); }
@@ -258,10 +266,23 @@ void main() { float a = 0., turn = 6.2832 * fract(52.98292 * fract(dot(gl_FragCo
     open(i, at, covered, done) { if (i === this.view) { this.moving = { i, window: true, phase: 'slide', t: 0, covered, done }; CT.sfx.slide((this.hatch.x + this.hatch.w / 2) / this.w); return; } const c = this.cloths[i]; c.grab = at ? [clamp((at.x - c.x) / c.w), clamp((at.y - c.y) / c.h)] : [.5, .55]; this.moving = { i, phase: 'fly', t: 0, covered, done }; CT.sfx.cloth(c.box / this.w); }
     /* from the toy back to the pole */
     close(i, covered, done) { if (i === this.view) { this.moving = { i, window: true, phase: 'back', t: 0, covered, done }; this.pass(1); CT.sfx.cloth(.5); return; } const c = this.cloths[i]; c.grab = [.5, .3]; c.fly = 1; c.lift = 1; this.moving = { i, phase: 'drop', t: 0, covered, done }; CT.sfx.cloth(.5); }
+    /* From the yard: in the cats' room the same cloths hang on a pole. One goes up to them, turns to face their wall, and stands before the pole of the home screen. `way` comes from the yard (yard-cloths.js): how large its picture is now (k), where the middle of the row is on it (u, v) and in the window (from), how wide and high a cloth is there and how much the rows rise. */
+    near(i, way, covered, done) { this.prepare(); this.moving = { i, way, t: 0, veil: 0, here: 0, covered, done }; for (const c of this.cloths) for (let k = PIN * COLS * 3; k < N * 3; k += 3) { const g = (k / 3 / COLS | 0) / (ROWS - 1); c.q[k + 2] -= rand(3, 6) * this.u * g; } CT.sfx.cloth(way.from[0] / this.w); this.nearer(this.moving, 0); }
+    nearer(m, dt) {
+      const { way } = m, { w, h } = this, pane = this.pane.style, all = ['bg', 'set', 'yard', 'fg'].map(id => document.getElementById(id)); m.t += Math.min(dt, 1 / 30); const q = clamp(m.t / 1.35);
+      if (q >= 1) { for (const c of all) if (c) c.style.transform = ''; for (const c of this.cloths) c.way = null; pane.opacity = pane.transform = ''; this.moving = null; way.done(); m.covered(); this.ajar = 0; this.look_(0); m.done(); return; }
+      /* The size grows evenly, by the same part in the same time; the middle of the row goes with it as it does when one walks up to a wall. A, D: pixels for a centimetre of the picture to the right and downwards; lean: how far one has turned towards the wall */
+      const s = .5 - .5 * Math.cos(Math.PI * q), c0 = this.cloths[0], n = Math.min(this.per, this.cloths.length), A1 = this.cw / way.wide, D1 = c0.h / way.high, S1 = Math.sqrt(A1 * D1) / way.k, g = Math.abs(S1 - 1) < 1e-3 ? s : (S1 ** s - 1) / (S1 - 1), A = way.k * (A1 / way.k) ** s, D = way.k * (D1 / way.k) ** s, lean = way.slant * s, px = lerp(way.from[0], c0.x + (n * this.cw + (n - 1) * this.gap) / 2, g), py = lerp(way.from[1], c0.y, g);
+      /* the yard paints itself from where one is now; only the turn is made of the finished picture, which has to be a little larger for it, so that no corner stays empty */
+      const F = { x: px, y: py, x0: c0.x + (n * this.cw + (n - 1) * this.gap) / 2, y0: c0.y, a: A / A1, b: D * (lean - way.slant) / A1, d: D / D1 }, O = this.hatch; m.wall = F; if (O) { pane.transformOrigin = '0 0'; pane.transform = `matrix(${F.a}, ${F.b}, 0, ${F.d}, ${F.x + F.a * (O.bx - F.x0) - O.bx}, ${F.y + F.b * (O.bx - F.x0) + F.d * (O.by - F.y0) - O.by})`; }
+      const r = A / D, d = Math.max(1 + lean * w / (r * h), 1 / r), a = r * d, b = lean * d, X = (px - w / 2) / A, Y = (py - h / 2) / D - lean * X; way.look(way.u - X, way.v - Y, D / d); for (const c of all) if (c) { c.style.transformOrigin = '0 0'; c.style.transform = `matrix(${a}, ${b}, 0, ${d}, ${w / 2 - a * w / 2}, ${h / 2 - b * w / 2 - d * h / 2})`; }
+      const two = this.cloths.length > n, late = two ? .5 - .5 * Math.cos(Math.PI * clamp((q - .3) / .7)) : s; for (const c of this.cloths) { const [u, v] = way.corner(c.i); c.way = { s: c.i < n ? s : late, wall: F, x: px + A * (u - way.u), a: A * way.wide, y: py + D * (lean * (u - way.u) + v - way.v), b: D * way.wide * (lean - way.slant), d: D * way.high }; }
+      /* On the way the painted cloths become these, and the wall of the home screen comes up round them, with the screens of the window still shut. Where they hang in two rows it happens sooner: those of the lower row have to come down from the pole. */ m.here = two ? smooth(.08, .32, q) : smooth(.30, .66, q); way.gone(m.here >= 1); m.veil = smooth(.40, .88, q); m.day = smooth(.30, .88, q); pane.opacity = m.veil; if (this.hatch && !m.drawn) { m.drawn = true; const x = this.clear(this.hatch); this.ajar = 0; this.screens(x, this.hatch); }
+    }
     /* from one toy to the next */
     swap(i, covered, done) { const c = this.sheet(i); c.fly = 1; c.lift = 1; this.moving = { i, phase: 'drop', t: 0, covered, done, on: true }; CT.sfx.cloth(.5); }
     travel(dt) {
-      const m = this.moving; if (!m) return; if (m.window) return this.through(m, dt); const c = this.sheet(m.i); m.t += dt;
+      const m = this.moving; if (!m || m.way) return; if (m.window) return this.through(m, dt); const c = this.sheet(m.i); m.t += dt;
       if (m.phase === 'fly') { c.fly = clamp(m.t / .62); if (c.fly >= 1) { m.phase = 'hold'; m.t = 0; m.up = true; } }
       else if (m.phase === 'drop') { c.lift = 1 - clamp(m.t / .5); if (c.lift <= 0) { m.phase = 'hold'; m.t = 0; m.up = !!m.on; } }
       else if (m.phase === 'hold') { if (m.covered) { const f = m.covered; m.covered = null; f(); } else if (m.t > .05) { m.phase = m.up ? 'lift' : 'land'; m.t = 0; CT.sfx.cloth(.5); } else if (m.t === dt) m.t = 0; }
@@ -280,7 +301,7 @@ void main() { float a = 0., turn = 6.2832 * fract(52.98292 * fract(dot(gl_FragCo
       const x = (1 - s) * O.px, y = (1 - s) * O.py; const X = x + s * O.fx - S * O.cx, Y = y + s * O.fy - S * O.cy; put(this.canvas, S, X, Y); put(this.pane, S, X + (S - 1) * O.bx, Y + (S - 1) * O.by); for (const id of ['bg', 'set', 'yard', 'fg']) put(document.getElementById(id), s, x, y);
     }
     update(dt) {
-      this.t += dt; this.travel(dt); if (!this.app.room) return; const { t, u, cat, w, h } = this, calm = this.app.calm;
+      this.t += dt; this.travel(dt); if (!this.app.room && !this.moving?.way) return; const { t, u, cat, w, h } = this, calm = this.app.calm;
       if (t > this.gustAt) { this.gustAt = t + rand(6, 11); this.gustT = t; } const gt = t - (this.gustT ?? -9); this.gust = smooth(0, .9, gt) * (1 - smooth(1.2, 3.2, gt)) * (calm ? .25 : 1); this.wind = (this.wind || 0) + this.gust * dt; this.acc = Math.min(this.acc + dt, STEP * 5); while (this.acc >= STEP) { this.acc -= STEP; for (const c of this.cloths) c.step(t, u, this.gust * .5 * (.6 + .5 * Math.sin(t * 2.4 - c.i * .55)), 16 * u); } for (const c of this.cloths) c.hover = damp(c.hover, this.over === c.i ? 1 : 0, 9, dt);
       /* the eyes move first; the head follows in short turns and then holds still, the way cats look at things */
       cat.t += dt; const hx = this.catX + CT.cat.head[0] * this.catS, hy = this.catY - CT.cat.head[1] * this.catS; if (t > cat.peek && !calm) { if (this.moving || (this.look && t - this.look.t < 2)) cat.peek = t + 2; else this.glance(2.5); }
@@ -292,25 +313,25 @@ void main() { float a = 0., turn = 6.2832 * fract(52.98292 * fract(dot(gl_FragCo
     }
 
     /* ---- drawing ---- */
-    draw(room) {
-      const m = this.moving, hole = m && m.window && m.phase !== 'slide'; if (hole) { if (m.drawn) return; m.drawn = room = true; this.depth(this.clear(this.hatch), this.hatch, this.u); } this.prepare(); if (this.flat) return this.drawFlat(room); const { G, w, h, u } = this, gl = G.gl; if (!G.ok) return; if (!room && !m) return G.begin(this.canvas.width, this.canvas.height);
+    /* `part`: only one of the four things that are drawn (shadows, wall, cloths, cat) */
+    draw(room, part) {
+      const m = this.moving, hole = m && m.window && m.phase !== 'slide', way = m && m.way, veil = way ? m.veil : 1; if (hole) { if (m.drawn) return; m.drawn = room = true; this.depth(this.clear(this.hatch), this.hatch, this.u); } if (!part) this.prepare(); const has = n => !part || part === n; if (this.flat) return this.drawFlat(room); const { G, w, h, u } = this, gl = G.gl; if (!G.ok) return; if (way) room = true; if (!room && !m) return G.begin(this.canvas.width, this.canvas.height);
       const use = P => { gl.useProgram(P.p); gl.uniform2f(P.u.size, w, h); if (P.u.time) { gl.uniform1f(P.u.time, this.t); gl.uniform1f(P.u.unit, u); gl.uniform1f(P.u.gust, Math.sin(Math.min(1, this.gust) * 1.57) * .5); G.bind(1, this.leaf, P.u.leaf); } };
-      const flat = (tex, x, y, a, b) => { G.bind(0, tex, this.wallP.u.tex); gl.uniform4f(this.wallP.u.rect, x, y, a, b); G.mesh(this.wallP, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), [['pos', 2]]); };
-      const cloth = c => { const toy = CT.toys[c.i], g = CT.rgb(toy.ground), P = this.clothP; use(P); G.bind(0, this.tex[c.i] || this.tex[0], P.u.tex); gl.uniform3f(P.u.ground, g[0] / 255, g[1] / 255, g[2] / 255); gl.uniform1f(P.u.plain, smooth(.12, .62, c.fly)); gl.uniform1f(P.u.shadow, 1 - smooth(0, .7, c.fly)); gl.uniform1f(P.u.bright, c.hover); G.mesh(P, c.v, [['pos', 2], ['uv', 2], ['nor', 3]], INDEX); };
+      const cloth = c => { const toy = CT.toys[c.i], g = CT.rgb(toy.ground), P = this.clothP; use(P); G.bind(0, this.tex[c.i] || this.tex[0], P.u.tex); gl.uniform3f(P.u.ground, g[0] / 255, g[1] / 255, g[2] / 255); gl.uniform1f(P.u.plain, smooth(.12, .62, c.fly)); gl.uniform1f(P.u.shadow, (1 - smooth(0, .7, c.fly)) * veil); gl.uniform1f(P.u.here, way ? m.here : 1); if (way) { const l = way.tint(c.i); gl.uniform3f(P.u.tint, lerp(l[0], 1, m.day), lerp(l[1], 1, m.day), lerp(l[2], 1, m.day)); } else gl.uniform3f(P.u.tint, 1, 1, 1); gl.uniform1f(P.u.bright, c.hover); G.mesh(P, c.v, [['pos', 2], ['uv', 2], ['nor', 3]], INDEX); };
       /* Shadows are gathered in a small texture that keeps only the darkest value, so a cloth that folds over itself never doubles up. */
       const cast = (S, list, near) => {
         const a = Math.ceil(w / 3), b = Math.ceil(h / 3); if (S.a !== a || S.b !== b) { S.a = a; S.b = b; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, a, b, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, S.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, S.t, 0); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, S.f); gl.viewport(0, 0, a, b); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendEquation(gl.MAX); use(this.shadeP); for (const c of list) G.mesh(this.shadeP, c.shadow(u, near * u), [['pos', 2], ['a', 2]], SHADE_INDEX); gl.blendEquation(gl.FUNC_ADD);
       };
       const lay = (S, k, soft) => { use(this.layP); G.bind(2, S.t, this.layP.u.umbra); gl.uniform1f(this.layP.u.strength, k); gl.uniform1f(this.layP.u.soft, soft * u); gl.uniform4f(this.layP.u.rect, 0, 0, w, h); G.mesh(this.layP, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), [['pos', 2]]); };
-      const top = m && !m.window ? this.sheet(m.i) : null;
+      const top = m && !m.window && !way ? this.sheet(m.i) : null;
       if (room) {
-        for (const c of this.cloths) c.build(w, h, u); const k = top ? .24 * (1 - smooth(.3, .8, top.fly)) : 0; cast(this.hung, this.cloths.filter(c => c !== top), 12); if (k > 0) cast(this.flown, [top], 24);
-        G.begin(this.canvas.width, this.canvas.height); use(this.wallP); G.bind(2, this.hung.t, this.wallP.u.umbra); gl.uniform1f(this.wallP.u.fall, .46); gl.uniform1f(this.wallP.u.leafy, 1); flat(this.wallT, 0, 0, w, h); for (const c of this.cloths) if (c !== top) cloth(c); this.drawCat(use);
+        for (const c of this.cloths) c.build(w, h, u); const k = top ? .24 * (1 - smooth(.3, .8, top.fly)) : 0; if (veil > 0 && has(1)) cast(this.hung, this.cloths.filter(c => c !== top), 12); if (k > 0) cast(this.flown, [top], 24);
+        G.begin(this.canvas.width, this.canvas.height); if (veil > 0 && has(2)) { use(this.wallP); G.bind(2, this.hung.t, this.wallP.u.umbra); const F = way ? m.wall : { x: 0, y: 0, x0: 0, y0: 0, a: 1, b: 0, d: 1 }, P = this.wallP; gl.uniform1f(P.u.fall, .46); gl.uniform1f(P.u.here, veil); gl.uniform1f(P.u.low, (this.floor + 28 * u) / h); gl.uniform4f(P.u.from, F.x, F.y, F.x0, F.y0); gl.uniform3f(P.u.back, 1 / F.a, F.b, 1 / F.d); G.bind(0, this.wallT, P.u.tex); G.mesh(P, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), [['pos', 2]]); } for (const c of this.cloths) if (c !== top && has(3)) cloth(c); if (veil > 0 && has(4)) this.drawCat(use, veil);
         if (top) { if (k > 0) lay(this.flown, k, 4 + 34 * smooth(0, .4, top.fly)); cloth(top); }
       } else if (top) { top.build(w, h, u); cast(this.flown, [top], 70); G.begin(this.canvas.width, this.canvas.height); lay(this.flown, .3, 16); cloth(top); }
     }
-    drawCat(use) { use(this.catP); CT.cat.paint(this.G, this.catP, { x: this.catX, y: this.catY, s: this.catS, w: this.w, h: this.h, dpr: this.app.dpr }); }
+    drawCat(use, veil = 1) { const F = this.moving?.wall, e = F && this.catX - F.x0; use(this.catP); CT.cat.paint(this.G, this.catP, { x: F ? F.x + F.a * e : this.catX, y: F ? F.y + F.b * e + F.d * (this.catY - F.y0) : this.catY, s: this.catS * (F ? Math.sqrt(F.a * F.d) : 1), w: this.w, h: this.h, dpr: this.app.dpr, veil }); }
     /* Without WebGL the same prints hang still and the change of scene is a plain slide. */
     drawFlat(room) {
       const x = this.app.cf, { w, h } = this, m = this.moving, d = this.app.dpr; x.setTransform(d, 0, 0, d, 0, 0); if (room) { x.drawImage(this.wall, 0, 0, w, h); this.cloths.forEach((k, i) => { x.save(); x.translate(k.box, k.y); x.transform(1, 0, Math.sin(this.t * .9 + i) * .012, 1, 0, 0); x.drawImage(this.prints[i], -k.w / 2, 0, k.w, k.h); x.restore(); }); x.save(); x.translate(this.catX, this.catY); x.scale(this.catS, this.catS); CT.cat.flat(x); x.restore(); }

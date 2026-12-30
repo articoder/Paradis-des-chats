@@ -9,31 +9,42 @@
   /* BOX: the whole picture, its left and upper edge, width and height; LEVEL: how high garden, ground floor and upper floor are */
   const LEVEL = [0, 40, 265];
   CT.yardSet = {
-    BOX: [-1783.97445, -1011.10428, 3284.1547, 1642.07735], LEVEL, FLOOR: LEVEL[1],
-    KOT: { x: -44, z: -92, r: 59, t: 41, y: LEVEL[1] + 35 }, POT: { x: 126, z: 40, r: 24, h: 13 }, LANTERN: { x: 120, z: 150 }, CARTON: { x0: -102, x1: -56, z0: 128, z1: 164, h: 25 },
+    BOX: [-2375.69959, -1214.76036, 4387.42541, 2193.71271], LEVEL, FLOOR: LEVEL[1],
+    KOT: { x: -44, z: -92, r: 59, t: 41, y: LEVEL[1] + 35 }, POT: { x: 126.2, z: 49.3, r: 24, h: 13 }, LANTERN: { x: 119.8, z: 162.6 }, CARTON: { x0: -102.2, x1: -56.2, z0: 140.6, z1: 176.6, h: 25 },
     /* the seven places at the big table, and the table itself */
-    TABLE: { x0: -600, x1: -350, z0: -180, z1: -74, h: 76 }, SEATS: [[-560, -212], [-475, -212], [-390, -212], [-520, -42], [-430, -42], [-636, -127], [-316, -127]],
+    TABLE: { x0: -649.7, x1: -399.7, z0: -179.7, z1: -73.7, h: 76 }, SEATS: [[-609.7, -211.7], [-524.7, -211.7], [-439.7, -211.7], [-569.7, -41.7], [-479.7, -41.7], [-685.7, -126.7], [-365.7, -126.7]],
     /* cushions on the floor, for those who sit before the television, at the low table upstairs or at the board for go: floor, x, z, how high */
-    PADS: [[1, -1176, -264, 7], [1, -1090, -264, 7], [2, -989, -548.6, 6], [2, -662, -610, 6], [2, -538, -610, 6]],
+    PADS: [[1, -1497.1, -448.1, 7], [1, -1411.1, -448.1, 7], [2, -1333.4, -771.6, 6], [2, -869.3, -828, 6], [2, -745.3, -828, 6]],
     /* the stairs: where they begin and end, how deep and how high a step is */
-    STAIRS: { x0: -432.9, x1: -189.9, z: -382.4, n: 9 }, POND: { x: 60, z: 402, rx: 122, rz: 53 }, SAND: [-280, -150, 300, 396],
+    STAIRS: { x0: -462, x1: -219, z: -567.3, n: 9 }, SAND: [-860, -730, 776.7, 872.7],
+    /* the pond: a round that it lies in, and its shore; and the raked gravel, on which only cats set foot */
+    POND: { x: 9.7, z: 574.3, rx: 212, rz: 160, shore: [[-172.3, 517.3], [-158.3, 473.3], [-124.3, 449.3], [-78.3, 437.3], [-24.3, 443.3], [21.7, 465.3], [67.7, 477.3], [117.7, 467.3], [165.7, 483.3], [191.7, 523.3], [185.7, 575.3], [151.7, 613.3], [103.7, 629.3], [63.7, 651.3], [21.7, 689.3], [-38.3, 711.3], [-98.3, 701.3], [-142.3, 665.3], [-158.3, 617.3], [-180.3, 569.3]] }, GRAVEL: [[-613.6, 425.8], [-567.6, 363.8], [-477.6, 337.8], [-385.6, 349.8], [-327.6, 393.8], [-311.6, 471.8], [-327.6, 549.8], [-375.6, 619.8], [-461.6, 659.8], [-555.6, 649.8], [-621.6, 591.8], [-637.6, 501.8]],
+    /* what people sit on: x0, x1, z0, z1, and how high it is */
+    SEATS: [[-1593.1, -1373.1, -710.2, -624.2, 81], [-1684, -1590, -624, -318, 81], [-1339.1, -1271.1, -708.2, -634.2, 79], [592, 644, 112, 162, 85], [936, 972, 282.4, 336.4, 82], [758, 795, 388, 426, 79, 1], [-579.6, -541.6, -1132.1, -1096.1, 308], [-1324.3, -1194.3, 594, 620, 43], [-1324.3, -1194.3, 724, 750, 43], [-127.2, 14.8, -685.5, -633.5, 295], [-1668.1, -1618.1, -835.8, -786.8, 301, 1], [-1566.1, -1516.1, -835.8, -786.8, 301, 1], [-607.3, -559.3, -813.3, -769.3, 295], [-316, -272, 660.2, 764.2, 35]],
     /* paper umbrellas for rainy days. x, z: where each stands on the ground; the ground below it is in shade round x, z + dz as far as r; rim: the round of the paper in the picture, its middle, half its width and half its height, from the place where it stands */
-    WAGASA: [{ x: 6, z: 192, dz: 4, r: 46, rim: [0, -47, 49, 47] }, { x: -76, z: 124, dz: 22, r: 40, rim: [0, -42, 41, 42] }],
+    WAGASA: [{ x: 5.8, z: 204.6, dz: 4, r: 46, rim: [0, -47, 49, 47] }, { x: -76.2, z: 136.6, dz: 22, r: 40, rim: [0, -42, 41, 42] }],
     /* flat stones, a little above the ground: x, z and how wide */
-    STEPS: [[50, 150, 15], [82, 176, 16], [118, 200, 15], [150, 226, 17], [184, 248, 15], [218, 276, 17]],
+    STEPS: [[49.8, 162.6, 15], [81.8, 188.6, 16], [117.8, 212.6, 15], [149.8, 238.6, 17], [183.8, 260.6, 15], [217.8, 288.6, 17]],
     /* blocks to step up on: x0, x1, z0, z1; all are twenty high */
-    BLOCKS: [[-40, 32, 95, 128], [-1426.6, -1384.6, -189.9, -117.9], [352, 396, 316, 384], [-1172, -1100, 95, 128]],
-    /* the lamps, in the order of the pictures lamps-0 to lamps-4 (red, green, blue of each); the last two are the television and the aquarium */
-    LAMPS: { hall: [-440, 226, -127], kitchen: [-744, 226, -454.4], stove: [-264, 66, -166], andon: [74, 66, -146], room1: [-1092.4, 286, -879.4], room2: [-399.9, 380, -650.7], room3: [-192.8, 326, -878.4], landing: [-60, 440, -370], work: [640, 214, 150], wash: [650, 216, 440], stone: [120, 36, 150], street: [1102, 256, 640], living: [-1035, 187, -506], tv: [-948, 129, -340], aqua: [-834, 110, -150] },
+    BLOCKS: [[-40, 32, 107.6, 140.6], [-1840.7, -1798.7, -210.5, -138.5], [337.5, 381.5, 356.4, 424.4], [-1427.9, -1355.9, 107.5, 140.5]],
+    /* the lamps, in the order of the pictures lamps-0 to lamps-5 (red, green, blue of each). After the television and the aquarium come those that burn outside all night: in the garden, at the gate and along the veranda */
+    LAMPS: { hall: [-489.7, 226, -126.7], kitchen: [-870, 226, -640], stove: [-293.8, 66, -165.8], andon: [74, 66, -146], room1: [-1485.1, 286, -1179.3], room2: [-539.3, 380, -839.4], room3: [-323.6, 326, -1177.2], landing: [-71.9, 440, -464], work: [770, 214, 250], wash: [740, 216, 665], stone: [119.8, 36, 162.6], street: [1252, 256, 987.4], living: [-1356.1, 187, -690.1], tv: [-1250, 152, -493.3], aqua: [-1073.8, 110, -211.4], garden: [-474, 80, 274], gate: [250, 112, 983], porch: [-492, 52, 97] },
+    /* a name that stands for several lamps, and all of these: in the garden the tall one of granite, the three canes of bamboo and the one of bronze */
+    ALIKE: { stone: [[119.8, 36, 162.6], [-225.6, 30, 428.5]], garden: [[-474, 80, 274], [-1208, 44, 850], [-279, 109, 800]], gate: [[250, 112, 983], [401, 112, 983]], porch: [[-1520, 52, 97], [-1000, 52, 97], [-492, 52, 97], [330, 52, 97], [408, 52, 560], [-1784, 52, -330]] },
+    /* the small heater of the cold months: its light is kept together with that of the stove; what lies farther to the right than `from` on the picture has it from the heater */
+    HEATER: { at: [30, 66, -222], from: -179 },
     /* the picture of the television, its lower corner on the left and its two sides; and the water of the aquarium: x0, x1, y0, y1, z0, z1 */
-    SCREEN: { x: -940.6, y0: 94, y1: 164, z0: -400, z1: -280 }, TANK: [-882, -786, 88, 118, -168, -132],
+    SCREEN: { x: -1240.4, y0: 91.4, y1: 213.1, z0: -602.6, z1: -384 }, TANK: [-1121.8, -1025.8, 88, 118, -229.4, -193.4],
   };
 
   /* the goldfish, the fish and birds on television and the train in art/things.webp: left, top, width and height, and how much wider than high; written by a program */
   CT.yardSet.THINGS = {"gold0": [0.00391, 0.00521, 0.32227, 0.28255, 1.5207], "gold1": [0.33203, 0.00521, 0.32227, 0.26562, 1.6176], "gold2": [0.66016, 0.00521, 0.32227, 0.19661, 2.1854], "reef0": [0.00391, 0.29557, 0.32227, 0.25911, 1.6583], "reef1": [0.33203, 0.29557, 0.32227, 0.23177, 1.8539], "reef2": [0.66016, 0.29557, 0.32227, 0.30208, 1.4224], "bird0": [0.00391, 0.60547, 0.24414, 0.23958, 1.3587], "bird1": [0.25391, 0.60547, 0.24414, 0.20443, 1.5924], "train": [0.50391, 0.60547, 0.45898, 0.21745, 2.8144]};
   /* who sleeps where: the place on the picture, the cut from art/beds.webp, and where the blanket rises with the breath; written by a program */
-  CT.yardSet.SLEEPERS = {"grandpa": {"at": [-1551.45311, -249.38811, 166.50622, 104.76796], "cut": [0.28662, 0.41007, 0.3042, 0.32343], "heart": [0.42744, 0.54507, 0.08404, 0.07409]}, "grandma": {"at": [-1482.23143, -272.90744, 155.54834, 102.0953], "cut": [0.59473, 0.41007, 0.28418, 0.31518], "heart": [0.73471, 0.53365, 0.08404, 0.07409]}, "nana": {"at": [-1149.75142, -413.75573, 144.05594, 128.02003], "cut": [0.28516, 0.0033, 0.26318, 0.39521], "heart": [0.37467, 0.18882, 0.08404, 0.07409]}, "pop": {"at": [-1114.20515, -425.5154, 177.19682, 118.39848], "cut": [0.55225, 0.0033, 0.32373, 0.36551], "heart": [0.70245, 0.1411, 0.08404, 0.07409]}, "mum": {"at": [-773.42842, -564.76831, 153.67749, 117.32942], "cut": [0.00195, 0.41007, 0.28076, 0.36221], "heart": [0.0627, 0.58016, 0.08404, 0.07409]}, "dad": {"at": [-728.52787, -585.615, 93.54282, 70.55801], "cut": [0.00195, 0.77888, 0.1709, 0.21782], "heart": [0.08413, 0.94413, 0.08404, 0.07409]}, "girl": {"at": [-526.20513, -691.71864, 152.87569, 129.62362], "cut": [0.00195, 0.0033, 0.2793, 0.40017], "heart": [0.14931, 0.20504, 0.08404, 0.07409], "slow": 1.25}};
+  CT.yardSet.SLEEPERS = {"grandpa": {"at": [-2045.33311, -255.81811, 166.50622, 104.76796], "cut": [0.28662, 0.41007, 0.3042, 0.32343], "heart": [0.42744, 0.54507, 0.08404, 0.07409]}, "grandma": {"at": [-1976.11143, -279.33744, 155.54834, 102.0953], "cut": [0.59473, 0.41007, 0.28418, 0.31518], "heart": [0.73471, 0.53365, 0.08404, 0.07409]}, "nana": {"at": [-1536.22142, -461.86573, 144.05594, 128.02003], "cut": [0.28516, 0.0033, 0.26318, 0.39521], "heart": [0.37467, 0.18882, 0.08404, 0.07409]}, "pop": {"at": [-1500.67515, -473.62540, 177.19682, 118.39848], "cut": [0.55225, 0.0033, 0.32373, 0.36551], "heart": [0.70245, 0.1411, 0.08404, 0.07409]}, "mum": {"at": [-1054.85842, -654.50831, 153.67749, 117.32942], "cut": [0.00195, 0.41007, 0.28076, 0.36221], "heart": [0.0627, 0.58016, 0.08404, 0.07409]}, "dad": {"at": [-1009.94787, -675.35500, 93.54282, 70.55801], "cut": [0.00195, 0.77888, 0.1709, 0.21782], "heart": [0.08413, 0.94413, 0.08404, 0.07409]}, "girl": {"at": [-701.83513, -824.01864, 152.87569, 129.62362], "cut": [0.00195, 0.0033, 0.2793, 0.40017], "heart": [0.14931, 0.20504, 0.08404, 0.07409], "slow": 1.25}};
   /* size: how large it is; voice: how high it mews */
+  /* how far inside the shore of the pond a place lies, in centimetres; below zero it is on land */
+  { const L = CT.yardSet.POND.shore; CT.yardSet.deep = (x, z) => { let d = 1e9, on = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const [a, b] = L[i], [c, e] = L[j], u = c - a, w = e - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * w) / (u * u + w * w))); d = Math.min(d, Math.hypot(x - a - u * t, z - b - w * t)); if ((b > z) !== (e > z) && x < a + (z - b) / w * u) on = !on; } return on ? d : -d; }; }
+
   CT.yardCats = {
     meibao: { name: '妹宝', size: 1.0, voice: 1.22 }, orange: { name: '橘子', size: 1.16, voice: .86 }, calico: { name: '花花', size: 1.08, voice: 1.06 }, black: { name: '煤球', size: 1.1, voice: .98 },
     white: { name: '年糕', size: 1.12, voice: .92 }, point: { name: '可可', size: 1.08, voice: 1.14 }, tuxedo: { name: '饭团', size: 1.12, voice: .9 },
