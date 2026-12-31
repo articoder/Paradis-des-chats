@@ -75,10 +75,10 @@
   /* how far apart two cats look: one behind the other needs more room than two side by side */
   const apart = (dx, dz) => Math.hypot(V.right[0] * dx + V.right[2] * dz, (V.right[0] * dz - V.right[2] * dx) * .72), MEALS = [7 * 60, 12 * 60, 18 * 60], AWAY = [0, 0], RINGS = S.LAMPS;
 
-  /* the rooms with a lamp of their own: floor, from where to where; in the last three it burns all evening, as long as anybody is up */
-  const ROOMS = { room1: [2, -1710, -1099, -1260, 900], room2: [2, -1099, -502.5, -1260, 900], room3: [2, -502.5, 130, -1260, -626], kitchen: [1, -1100, -600, -1260, -480], work: [1, 420, 1110, -900, 497], wash: [1, 420, 1110, 497, 1000], living: [1, -1710, -1100, -740, 70, true], hall: [1, -1100, -220, -480, 70, true], andon: [1, -220, 260, -900, 12, true] };
-  /* once it is dark a little light stays on in the rooms downstairs, whether anybody is there or not */
-  const LOW = { hall: .52, living: .58, work: .46, wash: .56 };
+  /* the rooms with lamps of their own: floor, from where to where; and who sleeps in the three upstairs */
+  const ROOMS = { kitchen: [1, -1100, -600, -1260, -480], work: [1, 420, 1110, -900, 497], wash: [1, 420, 1110, 497, 1000], living: [1, -1710, -1100, -740, 70], hall: [1, -1100, -220, -480, 70], andon: [1, -220, 260, -900, 12], landing: [2, -502.5, 130, -626, 900] }, OWN = [[[2, -1710, -1099, -1260, 900], ['grandpa', 'grandma']], [[2, -1099, -502.5, -1260, 900], ['nana', 'pop']], [[2, -502.5, 130, -1260, -626], ['mum', 'dad', 'girl']]];
+  /* what stays on when the whole family is asleep: a little light in most of the rooms downstairs, on the landing, and for the cats */
+  const LOW = { hall: .52, living: .58, work: .46, wash: .56, landing: .42, andon: .36 };
   class Yard {
     constructor(app) {
       Object.assign(this, { app, cam: new CT.YardCamera(), hands: new Map(), fx: new FX(), sparks: new FX(), marks: new CT.YardMarks(), t: 0, cats: [], people: [], things: new Map(), balls: [], prints: [], tags: [], flakes: [], leaves: [], sky: Sky.now, tone: light(), toned: 0, fresh: true, pour: false, duetAt: 0, hush: 0, pours: {}, falling: [], mealFor: 0, lamps: Object.fromEntries([...Object.keys(RINGS), 'farm', 'heater'].map(k => [k, 0])) }); this.tank = new CT.YardTank(); this.star = { x: -1242.4, y: 152, z: -493.3, lv: 1 }; this.lure = { x: 0, y: 0, z: 0, lv: 1, on: false, v: 0, sx: 0, sy: 0, lag: 0, puff: 0 }; this.tip = [new Spring(0, 90, 13), new Spring(0, 90, 13)]; this.brolly = S.WAGASA.map(() => new Spring(0, 120, 12));
@@ -96,13 +96,19 @@
     get bare() { return !studio || !studio.ready; }
     /* the time, the weather, and the light they make; the lamps go on and off softly */
     daylight(dt) {
-      const s = this.sky = Sky.step(dt); if ((this.toned -= dt) <= 0 || Sky.hurry) { this.toned = .1; this.tone = CT.yardLight.at(s.minute, s); this.lit = this.lighting(CT.yardLight.house(s.minute)); }
+      const s = this.sky = Sky.step(dt); if ((this.toned -= dt) <= 0 || Sky.hurry) { this.toned = .1; this.tone = CT.yardLight.at(s.minute, s); this.lit = this.lighting(CT.yardLight.house(s.minute), Sky.hurry || !dt); }
       const { dusk } = this.tone, quick = Sky.hurry || !dt; for (const k in this.lamps) { const out = CT.yardLight.out.has(k), to = this.lit[k] * (k === 'heater' ? .5 + .5 * dusk : k === 'stove' ? .4 + .6 * dusk : /* these two shine by day as well */ k === 'tv' || k === 'aqua' ? 1 : out ? Math.max(this.tone.stone, k === 'street' ? this.tone.night : 0) : dusk); this.lamps[k] = quick ? to : damp(this.lamps[k], to, 3.2, dt); }
     }
-    /* What burns at this minute: in the warm part of the year not the stove. The lamps in the house go on where somebody comes in and out a while after the last one has left, or when everybody there lies in bed; whoever comes later to one who sleeps already lights only half of it. The paper lamp stays on low all night for the cats. */
-    lighting(on) {
-      if (Sky.degrees.value > 15 || Sky.season() === 2) on.stove = 0; const up = this.people.filter(p => !this.asleep[p.id]), last = this.lamped ||= {};
-      for (const k in ROOMS) { const [lv, x0, x1, z0, z1, late] = ROOMS[k], here = p => p.lv === lv && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1, awake = up.some(here), sleeper = this.people.some(p => this.asleep[p.id] && here(p)); if (awake) last[k] = this.t; else if (sleeper || this.t < (last[k] || 0)) last[k] = Math.min(last[k] ?? -99, this.t - 12.5); const lit = this.t - (last[k] ?? -99) < 14 ? (sleeper ? .55 : 1) : 0; on[k] = late ? Math.max(lit, on[k] < .5 || up.some(p => p.lv === 1) ? on[k] : 0) : k === 'kitchen' && up.some(p => p.lv === 1 && p.x < 130) ? Math.max(lit, .62) : lit; } /* and the television while somebody watches */ on.tv = this.t < (this.tuned || 0) || up.some(p => /^(watch|news)$/.test(p.deed) && p.seat || p.ready) ? 1 : 0;
+    /* What burns at this minute; how much one sees of it by day is seen to in daylight(). In the warm part of the year not the stove. Once it is dark every room has its lamps lit, whether anybody is in it or not, and they go out only when those who belong there are asleep:
+       in a bedroom the two or three who sleep there, everywhere else the whole family. When the first of them has fallen asleep the small lamp beside the bed is enough, and whoever is still about in there has the large one half as bright. The last one puts out the light, a few seconds
+       later. In the morning a common room gets its light with the first who comes in, and keeps it until it is day. */
+    lighting(on, quick) {
+      if (Sky.degrees.value > 15 || Sky.season() === 2) on.stove = 0; const { people, t } = this, h = this.sky.minute / 60 % 24, up = people.filter(p => !this.asleep[p.id]), inside = ([lv, x0, x1, z0, z1], who) => up.some(p => p.lv === lv && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && (!who || who.includes(p.id)));
+      if (people.length) {
+        /* until when it is lit, and in which rooms somebody has been since they got up */ const last = this.lamped ||= {}, been = this.entered ||= {}, still = (k, awake) => { if (awake) last[k] = t; return awake || !quick && t - (last[k] ?? -99) < 5 && t >= last[k]; };
+        OWN.forEach(([room, ids], i) => { const n = ids.filter(id => this.asleep[id]).length, k = i + 1, here = inside(room, ids), lit = still(k, n < ids.length); on['room' + k] = !n ? 1 : here ? .55 : 0; on['bed' + k] = lit && (!n || here || h > 16 || h < 4) ? 1 : 0; });
+        const house = still('all', up.length > 0); for (const k in ROOMS) { if (!house || quick) been[k] = false; else if (inside(ROOMS[k])) been[k] = true; on[k] = house && (been[k] || h > 6.5 || h < 4) ? 1 : 0; }
+      } /* and the television while somebody watches */ on.tv = t < (this.tuned || 0) || up.some(p => /^(watch|news)$/.test(p.deed) && p.seat || p.ready) ? 1 : 0;
       for (const k in LOW) on[k] = Math.max(on[k], LOW[k]); if (!this.laid('heater')) on.heater = 0; return on;
     }
     at(x, y, z) { const p = V.flat(x, y, z); return [(p[0] - this.cx) * this.k + this.w / 2, (p[1] - this.cy) * this.k + this.h / 2]; }

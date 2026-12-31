@@ -7,11 +7,11 @@
 {
   const V = CT.yardView, S = CT.yardSet, [BX, BY, BW, BH] = S.BOX, OWN = 64, CORNERS = 6000, LAMPS = Object.keys(S.LAMPS), f = n => n.toFixed(5), v3 = a => `vec3(${a.map(f).join(', ')})`;
   /* the light of each lamp, as in yard-scene.js */
-  const WARM = [1.03, .905, .665], KIND = { stove: [1.04, .74, .44], stone: [1.02, .83, .54], street: [1.02, .83, .54], garden: [1.02, .83, .54], gate: [1.02, .83, .54], porch: [1.02, .83, .54], tv: [.80, .93, 1.12], aqua: [.78, 1.03, 1.02] };
+  const WARM = [1.03, .905, .665], KIND = { stove: [1.04, .74, .44], street: [1.02, .83, .54], garden: [1.02, .83, .54], tv: [.80, .93, 1.12], aqua: [.78, 1.03, 1.02] };
   /* `rod` has one entry for everybody and every light. First six numbers of four:
      O: the place of the lamp, and how far away it holds the picture it has of the figure (0: the sun or the moon); W: the way its light goes, and how far on that way it meets the figure;
      B: the middle and half the size of the figure in that picture; K: which picture says where the light gets to (0: the sun), how bright it is, how much other lamps give there, how much of the shadow is there;
-     E, F: the picture lies along these two; the first and the last of the rods. Then the rods, as the light sees them: the foot (across, up, how far on the way), how thick; the way to the other end, and
+     E, F: the picture lies along these two (the first of them is level: in the place of its height stands how far the lamp reaches, squared); the first and the last of the rods. Then the rods, as the light sees them: the foot (across, up, how far on the way), how thick; the way to the other end, and
      how thick it is there with a hundred times the hundredths of it that are there. `at`: a corner of the piece of our picture on which the shadow can lie, and where the entry begins. */
   const RODS = room => `layout(std140) uniform Rods { vec4 rod[${room}]; };`, VS = room => `${RODS(room)} uniform vec4 cam; in vec3 at; flat out vec4 O, W, B, K, E, F; out vec2 P; void main() { int i = int(at.z + .5); O = rod[i]; W = rod[i + 1]; B = rod[i + 2]; K = rod[i + 3]; E = rod[i + 4]; F = rod[i + 5]; P = at.xy; gl_Position = vec4((vec2(P.x, -P.y) - cam.xy) * cam.zw, 0., 1.); }`;
   /* What is taken away is laid over the set as paint: the strongest part of it as darkness, the rest as a little colour, by the colour the painting has there. */
@@ -24,15 +24,15 @@ void main() {
   /* the surface seen here, and where two of them meet the other one as well, each by its share */
   const vec3 N = ${v3(V.near)}; vec3 q = P.x * ${v3(V.right)} - P.y * ${v3(V.up)}, own = texel(i + ivec2(step(.5, h))), a_ = texel(i), b_ = texel(i + ivec2(1, 0)), c_ = texel(i + ivec2(0, 1)), d_ = texel(i + 1); bool lamp = K.x > .5;
   vec4 part = vec4((1. - h.x) * (1. - h.y), h.x * (1. - h.y), (1. - h.x) * h.y, h.x * h.y) * vec4(a_ != own, b_ != own, c_ != own, d_ != own); float rest = dot(part, vec4(1.)), top = max(max(part.x, part.y), max(part.z, part.w)), m = 0.; vec3 other = part.x == top ? a_ : part.y == top ? b_ : part.z == top ? c_ : d_;
+  /* where none of the light gets to nothing can be taken away */ float s = mix(textureLod(glow, vec3(uv, which.x), 0.).r, textureLod(glow, vec3(uv, which.y), 0.).r, day.x) * day.y, l = 0.; if (lamp) { l = textureLod(glow, vec3(uv, K.x + 1.), 0.).r; l *= l * K.y; } if ((lamp ? l : s) < .02) discard;
   for (int j = 0; j < 2; j++) {
     float share = j == 0 ? 1. - rest : rest; if (share < .01) break; vec3 c = j == 0 ? own : other, n = plane[int(c.r)], v = q + N * (((c.g * 256. + c.b) / 16. - 2048. - dot(n, q)) / dot(n, N)) - O.xyz; float z = dot(v, W.xyz), back = z - W.w, k = 0.;
     /* it looks away from the light, or lies before the figure and not behind it */ if (back <= 0. || dot(n, lamp ? v : W.xyz) >= 0.) continue;
-    /* where the light sees it: beside the figure, or behind it */ vec2 s = vec2(dot(v, E.xyz), dot(v, F.xyz)) * (lamp ? O.w / z : 1.), out_ = abs(s - B.xy) - B.zw; if (max(out_.x, out_.y) > max(lamp ? .5 + 5. * back / max(W.w, 20.) : .4 + back * .0185, which.z)) continue;
-    for (int g = int(E.w), end = int(F.w); g < end && k < .99; g += 2) { vec4 a = rod[g], b = rod[g + 1]; vec2 r = s - a.xy; float u = clamp(dot(r, b.xy) / max(dot(b.xy, b.xy), .001), 0., 1.), there = floor(b.w * .01), y = a.z + b.z * u, far = z - y, w = max(lamp ? .5 + 5. * max(far, 0.) / y : .4 + max(far, 0.) * .0185, which.z), d = length(r - b.xy * u) - mix(a.w, b.w - there * 100., u) + max(-far, 0.); if (d < w) k = max(k, (1. - smoothstep(-w, w, d)) * there * .01 * (lamp ? 1. : 1. - smoothstep(1200., 1700., far))); }
-    m += share * k;
+    /* where the light sees it: beside the figure, or behind it */ vec2 e = vec2(dot(v.xz, E.xz), dot(v, F.xyz)) * (lamp ? O.w / z : 1.), out_ = abs(e - B.xy) - B.zw; if (max(out_.x, out_.y) > max(lamp ? .5 + 5. * back / max(W.w, 20.) : .4 + back * .0185, which.z)) continue;
+    for (int g = int(E.w), end = int(F.w); g < end && k < .99; g += 2) { vec4 a = rod[g], b = rod[g + 1]; vec2 r = e - a.xy; float u = clamp(dot(r, b.xy) / max(dot(b.xy, b.xy), .001), 0., 1.), there = floor(b.w * .01), y = a.z + b.z * u, far = z - y, w = max(lamp ? .5 + 5. * max(far, 0.) / max(y, 20.) : .4 + max(far, 0.) * .0185, which.z), d = length(r - b.xy * u) - mix(a.w, b.w - there * 100., u) + max(-far, 0.); if (d < w) k = max(k, (1. - smoothstep(-w, w, d)) * there * .01 * (1. - smoothstep(lamp ? 220. : 1200., lamp ? 340. : 1700., far))); }
+    /* a lamp gives no more than this so far away: the rest there comes from others that burn with it, and they shine on */ m += share * k * (lamp ? min(1., K.y * 1.3 * E.y / ((dot(v, v) + .35 * E.y) * l)) : 1.);
   }
   m *= K.w; if (m < .008) discard;
-  /* where none of the light gets to nothing can be taken away */ float s = mix(textureLod(glow, vec3(uv, which.x), 0.).r, textureLod(glow, vec3(uv, which.y), 0.).r, day.x) * day.y, l = 0.; if (lamp) { l = textureLod(glow, vec3(uv, K.x + 1.), 0.).r; l *= l * K.y; } if ((lamp ? l : s) < .02) discard;
   vec4 T = textureLod(paint, uv, 0.); float room = clamp((T.a - .45) / .55, 0., 1.), porch = clamp(T.a / .45, 0., 1.) - room, garden = clamp(1. - room - porch, 0., 1.); T.rgb = mix(T.rgb, vec3(.96, .97, .98), day.z * garden);
   vec3 S_ = shade[0] * room + shade[1] * porch + mix(shade[4], shade[2], day.z) * garden, L_ = lit[0] * room + lit[1] * porch + mix(lit[4], lit[2], day.z) * garden, G, D, C = lamp ? lamps[int(K.x + .5) - 1] : ${v3(WARM)};
   if (lamp) { vec3 g = sunny(S_, L_, s); C = max(C, g * .9); G = mix(g, C, clamp(K.z + l, 0., 1.)); D = G - mix(g, C, clamp(K.z + l * (1. - m), 0., 1.)); } else { float w = clamp(K.z, 0., 1.); G = mix(sunny(S_, L_, s), C, w); D = G - mix(sunny(S_, L_, s * (1. - m)), C, w); }
@@ -70,7 +70,7 @@ void main() {
         const [ox, oy, oz] = lamp ? to : [0, 0, 0], [a, b, c, F] = lamp ? unit(x - ox, y - oy, z - oz) : [-to[0], -to[1], -to[2], 0];
         /* the picture the light has of the figure: across, and upright in it; seen from right above any two will do */ const [e, , g] = Math.hypot(a, c) > .05 ? unit(-c, 0, a) : [1, 0, 0], u = [b * g, c * e - a * g, -b * e]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, near = 1e9, q = (start + 6) * 4;
         for (let i = 0; i < m; i++, q += 8) { const o = i * 9; for (let j = 0; j < 8; j += 4) { const X = d[o + j] - ox, Y = d[o + j + 1] - oy, Z = d[o + j + 2] - oz, way = X * a + Y * b + Z * c, far = lamp ? Math.max(way, 8) : way, s = lamp ? F / far : 1, r = Math.min(d[o + j + 3] * s, 99), p = (X * e + Z * g) * s, v = (X * u[0] + Y * u[1] + Z * u[2]) * s; rods[q + j] = p; rods[q + j + 1] = v; rods[q + j + 2] = far; rods[q + j + 3] = r; x0 = Math.min(x0, p - r); x1 = Math.max(x1, p + r); y0 = Math.min(y0, v - r); y1 = Math.max(y1, v + r); near = Math.min(near, far - d[o + j + 3]); } rods[q + 4] -= rods[q]; rods[q + 5] -= rods[q + 1]; rods[q + 6] -= rods[q + 2]; rods[q + 7] += d[o + 8]; }
-        this.k = start + 6 + m * 2; rods.set([ox, oy, oz, F, a, b, c, lamp ? Math.max(near, 4) : near, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, layer, on, rest, w * k, e, 0, g, start + 6, ...u, this.k], start * 4);
+        this.k = start + 6 + m * 2; rods.set([ox, oy, oz, F, a, b, c, lamp ? Math.max(near, 4) : near, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, layer, on, rest, w * k, e, lamp ? to[4] : 0, g, start + 6, ...u, this.k], start * 4);
       }
     }
     draw(tone) {

@@ -27,10 +27,29 @@
     STEPS: [[49.8, 162.6, 15], [81.8, 188.6, 16], [117.8, 212.6, 15], [149.8, 238.6, 17], [183.8, 260.6, 15], [217.8, 288.6, 17]],
     /* blocks to step up on: x0, x1, z0, z1; all are twenty high */
     BLOCKS: [[-40, 32, 107.6, 140.6], [-1840.7, -1798.7, -210.5, -138.5], [337.5, 381.5, 356.4, 424.4], [-1427.9, -1355.9, 107.5, 140.5]],
-    /* the lamps, in the order of the pictures lamps-0 to lamps-5 (red, green, blue of each). After the television and the aquarium come those that burn outside all night: in the garden, at the gate and along the veranda */
-    LAMPS: { hall: [-489.7, 226, -126.7], kitchen: [-870, 226, -640], stove: [-293.8, 66, -165.8], andon: [74, 66, -146], room1: [-1485.1, 286, -1179.3], room2: [-539.3, 380, -839.4], room3: [-323.6, 326, -1177.2], landing: [-71.9, 440, -464], work: [770, 214, 250], wash: [740, 216, 665], stone: [119.8, 36, 162.6], street: [1252, 256, 987.4], living: [-1356.1, 187, -690.1], tv: [-1250, 152, -493.3], aqua: [-1073.8, 110, -211.4], garden: [-474, 80, 274], gate: [250, 112, 983], porch: [-492, 52, 97] },
-    /* a name that stands for several lamps, and all of these: in the garden the tall one of granite, the three canes of bamboo and the one of bronze */
-    ALIKE: { stone: [[119.8, 36, 162.6], [-225.6, 30, 428.5]], garden: [[-474, 80, 274], [-1208, 44, 850], [-279, 109, 800]], gate: [[250, 112, 983], [401, 112, 983]], porch: [[-1520, 52, 97], [-1000, 52, 97], [-492, 52, 97], [330, 52, 97], [408, 52, 560], [-1784, 52, -330]] },
+    /* The lamps, in the order of the pictures lamps-0 to lamps-5 (red, green, blue of each). A name stands for all that burn together: the lamps of a common room; the large ones of a bedroom (room1 to room3), and the small one beside its bed (bed1 to bed3); the
+       television and the aquarium; and garden for all those outside that burn the whole night, from the stone lanterns to the pair at the gate and the small ones along the veranda. For each: x, y, z; how far it reaches; the glow round it: how far to both sides, up and
+       down, and how strong (none where the lamp itself hangs too high to be seen) */
+    LAMPS: {
+      hall: [[-489.7, 226, -126.7, 178, 96, 84, .3], [-809, 128, -325, 110, 38, 34, .34], [-238, 186, -432, 126, 40, 40, .34]],
+      kitchen: [[-932, 190, -566, 102, 36, 34, .32], [-824, 190, -566, 102, 36, 34, .32], [-870, 226, -640, 165, 0, 0, 0]],
+      stove: [[-293.8, 66, -165.8, 76, 40, 32, .55]],
+      andon: [[74, 66, -146, 72, 62, 54, .32], [-8, 53, -246, 62, 28, 26, .34]],
+      room1: [[-1592, 390, -866, 160, 58, 50, .3], [-1172, 363, -1180, 98, 34, 30, .34]],
+      room2: [[-539.3, 380, -839.4, 176, 66, 58, .28], [-540, 368, -1166, 66, 24, 18, .24]],
+      room3: [[-323.6, 326, -1177.2, 160, 52, 44, .28], [-385, 300, -762, 72, 50, 56, .24]],
+      landing: [[79, 412, -482, 122, 42, 42, .34], [-71.9, 440, -464, 168, 0, 0, 0]],
+      work: [[770, 214, 250, 190, 70, 56, .16], [561, 156, 57, 78, 24, 18, .24], [960, 79, 90, 58, 22, 20, .32]],
+      wash: [[1036, 163, 514, 122, 42, 40, .32], [740, 216, 665, 182, 0, 0, 0]],
+      bed1: [[-1485.1, 286, -1179.3, 106, 44, 38, .32]],
+      street: [[1252, 256, 987.4, 215, 86, 78, .42]],
+      living: [[-1356.1, 187, -690.1, 144, 62, 54, .3], [-1612, 98, -288, 136, 42, 66, .32], [-1298, 93, -224, 76, 28, 24, .36]],
+      tv: [[-1250, 152, -493.3, 150, 64, 54, .2]],
+      aqua: [[-1073.8, 110, -211.4, 58, 50, 34, .26]],
+      garden: [[-474, 80, 274, 118, 58, 50, .4], [-1208, 44, 850, 100, 58, 50, .4], [-279, 109, 800, 114, 58, 50, .4], [119.8, 36, 162.6, 62, 46, 38, .4], [-225.6, 30, 428.5, 58, 40, 32, .36], [250, 112, 983, 84, 44, 40, .38], [401, 112, 983, 84, 44, 40, .38], [-492, 52, 97, 58, 26, 22, .32], [-1520, 52, 97, 58, 26, 22, .32], [-1000, 52, 97, 58, 26, 22, .32], [330, 52, 97, 58, 26, 22, .32], [408, 52, 560, 58, 26, 22, .32], [-1784, 52, -330, 58, 26, 22, .32]],
+      bed2: [[-878, 280, -1126, 106, 42, 38, .36]],
+      bed3: [[-36, 306, -1172, 102, 38, 36, .36]]
+    },
     /* the small heater of the cold months: its light is kept together with that of the stove; what lies farther to the right than `from` on the picture has it from the heater */
     HEATER: { at: [30, 66, -222], from: -179 },
     /* the picture of the television, its lower corner on the left and its two sides; and the water of the aquarium: x0, x1, y0, y1, z0, z1 */
