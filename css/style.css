@@ -4,7 +4,7 @@
   --paper: #fdfbf5;
   --line: rgba(38, 50, 74, .16);
   --red: #d8432f;
-  --round: "Chiron GoRound TC", "Yuanti SC", "Hiragino Maru Gothic ProN", "PingFang SC", sans-serif;
+  --round: "Chiron GoRound TC", "Yuanti SC", "PingFang SC", sans-serif;
   --text: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --out: cubic-bezier(.22, 1, .36, 1);
   --foot: max(22px, 3.2vh);

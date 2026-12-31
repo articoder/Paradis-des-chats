@@ -189,10 +189,10 @@ ${near ? `    if (reach.y > .5) { vec2 g = 1. - f; vec4 a = vec4(g.x * g.x * g.x
         for (const o of list) { if (o.m) { if (!o.m.lv !== !!out_) continue; if (o.body) o.m.doll.fall(add, o.m.alpha ?? 1); else if (o.m.bird) { const { m } = o; if (m.on === 'down') add([m.x - 2.6, m.z - 1], [m.x + 2.6, m.z + 1], 3.2, .8, 0, m.lift || 0); } else if (o.m.key) { const { m } = o, r = CT.yardThings[m.id][6] * .36 * m.size; add([m.x - r * .3, m.z], [m.x + r * .3, m.z], r, .8 * m.alpha, m.y, 0); } continue; } const who = o.c || o.b || o.d; if (o.f) { if (!out_) continue; const U = S.WAGASA[o.u], r = U.r * o.s; add([U.x - r * .55, U.z + U.dz], [U.x + r * .55, U.z + U.dz], r * .5, 1, 0, 26); } else if (who.lv ? out_ : !out_) continue; else if (o.b) { const { b } = o, g = b.floor, p = [b.x, b.z], h = Math.max(0, b.y - g); add(p, p, b.r * .82, 1, g, h); } else if (o.d) { const { d } = o, p = [d.x, d.z]; add(p, p, 5.4, .8, d.y, 0); } else if (o.w < .99) o.c.pup.fall(add, 1 - o.w); }
         go(out_, n);
       }
-      const C = this.cast; C.begin(this.camera); for (const o of [...list, ...beside]) {
+      const C = this.cast; C.begin(this.camera, tone); for (const o of [...list, ...beside]) {
         if (o.c) { if (o.w < .99) o.c.pup.cast(C, 1 - o.w); } else if (o.b) { const { b } = o, p = [b.x, b.y + b.r, b.z]; C.rod(p, p, b.r * .95); C.figure(b.light.rays, 1, b.floor); }
         else if (o.m && o.body) o.m.doll.cast(C, o.m.alpha ?? 1); else if (o.m && o.m.bird) { const { m } = o, fly = m.on === 'fly', w = fly ? 5.5 : 2.6, y = m.y + (fly ? 0 : 4 + (m.lift || 0)); if (m.light && (fly || m.on === 'down')) { C.rod([m.x - w * V.right[0], y, m.z - w * V.right[2]], [m.x + w * V.right[0], y, m.z + w * V.right[2]], 2.8); C.figure(m.light.rays, 1); } }
-      } C.draw(tone);
+      } C.draw();
     }
   };
   const LONG = { stand: 17, sit: 9, loaf: 12, curl: 13, side: 15, play: 14, up: 9 }, LOOKS = [new Float32Array(16), new Float32Array(4), new Float32Array(4)], BARE = .48, RING = new Float32Array(16), FOOT = new Float32Array(4), POSE = new Float32Array(4), ZERO = [0, 0, 0, 0], NOWALL = [0, 0, 0, 0, 0, 0], UPRIGHT = [1, 0, 0, 0], OPEN = [1, 0, 0, -1];

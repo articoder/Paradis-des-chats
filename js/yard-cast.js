@@ -56,8 +56,8 @@ void main() {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.glow); glows.forEach((m, i) => { if (m && have[i + 2] !== m) { lay(i + 2, m); this.areas[i + 1] = area(m, W, H); } }); let a = 0, b = 0; if (sun && sun.maps[1]) { const [x, y] = sun.maps, at = m => (have[0] === m ? 0 : have[1] === m ? 1 : -1); a = at(x); b = at(y); if (b < 0) { b = a === 0 ? 1 : 0; lay(b, y); } if (a < 0) { a = 1 - b; lay(a, x); } }
       if (open) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.activeTexture(gl.TEXTURE0); return [a, b];
     }
-    /* A picture begins. `cam`: which part of the yard it shows. k: how much of the list is full, n: corners so far, m: the rods of the figure that is being put together */
-    begin(cam) { this.k = this.n = this.m = 0; this.see = [cam[0] - 1 / cam[2], -cam[1] - 1 / cam[3], cam[0] + 1 / cam[2], -cam[1] + 1 / cam[3]]; this.cam = cam; }
+    /* A picture begins. `cam`: which part of the yard it shows, `tone`: its light. k: how much of the list is full, n: corners so far, m: the rods of the figure that is being put together */
+    begin(cam, tone) { this.k = this.n = this.m = 0; this.tone = tone; this.see = [cam[0] - 1 / cam[2], -cam[1] - 1 / cam[3], cam[0] + 1 / cam[2], -cam[1] + 1 / cam[3]]; this.cam = cam; }
     /* a rod from a to b, both [x, y, z], r and s thick; `k`: how much of it is there */
     rod(a, b, r, s = r, k = 1) { if (this.m >= OWN || k < .02) return; const i = this.m++ * 9, d = this.own; d[i] = a[0]; d[i + 1] = a[1]; d[i + 2] = a[2]; d[i + 3] = r; d[i + 4] = b[0]; d[i + 5] = b[1]; d[i + 6] = b[2]; d[i + 7] = s; d[i + 8] = 100 * Math.round(Math.min(k, 1) * 100); }
     /* The rods since the last time are one figure. `rays`: the lights that reach it (yard-light.js); `floor`: how high the floor is on which it stands */
@@ -65,7 +65,8 @@ void main() {
       const { m, own: d, rods, at } = this; this.m = 0; if (!m) return; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, lo = 1e9, hi = -1e9, R = 0; for (let i = 0; i < m; i++) for (let j = i * 9; j < i * 9 + 8; j += 4) { x0 = Math.min(x0, d[j]); x1 = Math.max(x1, d[j]); z0 = Math.min(z0, d[j + 2]); z1 = Math.max(z1, d[j + 2]); } const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
       for (let i = 0; i < m; i++) for (let j = i * 9; j < i * 9 + 8; j += 4) { const y = d[j + 1], r = d[j + 3]; R = Math.max(R, Math.hypot(d[j] - x, d[j + 2] - z) + r); lo = Math.min(lo, y - r); hi = Math.max(hi, y + r); } /* an upright post with round ends that has all of them in it */ const y = (lo + hi) / 2, h = Math.max(0, (hi - lo) / 2 - R * .55); R += 3;
       for (const { to, layer, on, rest, w } of rays) {
-        const start = this.k; if (start + 6 + m * 2 > this.room || w * k < .02) continue; const lamp = to[3] > .5, low = layer ? Math.max(0, floor - 41) : 0, edge = outline([[x, y - h, z], [x, y + h, z]], R, to, low, layer ? meet(this.see, this.areas[layer]) : this.see), n = edge.length; if (n < 3 || this.n + (n - 2) * 3 > CORNERS) continue;
+        if (w * k < .02) continue; const lamp = to[3] > .5, low = layer ? Math.max(0, floor - 41) : 0, edge = outline([[x, y - h, z], [x, y + h, z]], R, to, low, layer ? meet(this.see, this.areas[layer]) : this.see), n = edge.length; if (n < 3) continue;
+        /* The list has an end, and a large family with four lamps to everybody gets there. Then what is in it is drawn, and it begins anew. Where shadows lie on one another only the darkest counts, so the picture is the same as from one long list. */ if (this.k + 6 + m * 2 > this.room || this.n + (n - 2) * 3 > CORNERS) this.draw(); const start = this.k;
         for (let i = 1; i < n - 1; i++) for (const p of [edge[0], edge[i], edge[i + 1]]) at.set([p[0], p[1], start], this.n++ * 3);
         const [ox, oy, oz] = lamp ? to : [0, 0, 0], [a, b, c, F] = lamp ? unit(x - ox, y - oy, z - oz) : [-to[0], -to[1], -to[2], 0];
         /* the picture the light has of the figure: across, and upright in it; seen from right above any two will do */ const [e, , g] = Math.hypot(a, c) > .05 ? unit(-c, 0, a) : [1, 0, 0], u = [b * g, c * e - a * g, -b * e]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, near = 1e9, q = (start + 6) * 4;
@@ -73,9 +74,9 @@ void main() {
         this.k = start + 6 + m * 2; rods.set([ox, oy, oz, F, a, b, c, lamp ? Math.max(near, 4) : near, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, layer, on, rest, w * k, e, lamp ? to[4] : 0, g, start + 6, ...u, this.k], start * 4);
       }
     }
-    draw(tone) {
-      const { gl, p: P, cam } = this; if (!CT.yardLight.small.paint) return; const which = this.fetch(); if (!this.n) return; gl.useProgram(P.p); gl.uniform4fv(P.u.cam, cam); gl.uniform3fv(P.u['lit[0]'], tone.lit.flat()); gl.uniform3fv(P.u['shade[0]'], tone.shade.flat()); gl.uniform4f(P.u.day, CT.yardLight.small.sun?.k ?? 1, 1 - tone.cloud, tone.cover, tone.ember); gl.uniform3f(P.u.which, ...which, 1.4 / (cam[2] * gl.canvas.width));
-      gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.list); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.rods, 0, this.k * 4); gl.bindVertexArray(this.v); gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.at, 0, this.n * 3); gl.blendEquation(gl.MAX); gl.drawArrays(gl.TRIANGLES, 0, this.n); gl.blendEquation(gl.FUNC_ADD); gl.bindVertexArray(null);
+    draw() {
+      const { gl, p: P, cam, tone, k, n } = this; this.k = this.n = 0; if (!CT.yardLight.small.paint) return; const which = this.fetch(); if (!n) return; gl.useProgram(P.p); gl.uniform4fv(P.u.cam, cam); gl.uniform3fv(P.u['lit[0]'], tone.lit.flat()); gl.uniform3fv(P.u['shade[0]'], tone.shade.flat()); gl.uniform4f(P.u.day, CT.yardLight.small.sun?.k ?? 1, 1 - tone.cloud, tone.cover, tone.ember); gl.uniform3f(P.u.which, ...which, 1.4 / (cam[2] * gl.canvas.width));
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.list); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.rods, 0, k * 4); gl.bindVertexArray(this.v); gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.at, 0, n * 3); gl.blendEquation(gl.MAX); gl.drawArrays(gl.TRIANGLES, 0, n); gl.blendEquation(gl.FUNC_ADD); gl.bindVertexArray(null);
     }
     /* how far such a shadow can reach on the picture, for every centimetre of height: whoever stands beside the window can still throw one into it */
     static reach({ there, dir }) { if (!there) return [0, 0]; const [x, y] = V.flat(...dir), t = Math.min(1 / dir[1], 10); return [-x * t, -y * t]; }

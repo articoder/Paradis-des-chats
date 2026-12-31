@@ -145,7 +145,7 @@ const CT = { toys: [], art: {}, /* the mark that build.mjs has put behind the ad
     pawPath.addPath(pad); }
 
   /* ---------- effects ---------- */
-  const FONT = '"Chiron GoRound TC","Yuanti SC","Hiragino Maru Gothic ProN","PingFang SC",sans-serif';
+  const FONT = '"Chiron GoRound TC","Yuanti SC","PingFang SC",sans-serif';
 
   let mist = null;
   /* One pool of short-lived marks: sparks, dust, droplets, rings, paw prints, sound words. */

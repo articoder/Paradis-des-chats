@@ -239,5 +239,5 @@
   CT.sfx = {};
   for (const name in FXS) CT.sfx[name] = (...args) => { const e = awake(); if (!e || A.loud < .03) return; e.trim = A.loud ?? 1; FXS[name](e, ...args); e.trim = 1; if (name === 'bonk' || name === 'splash' || name === 'croak') { const g = e.duck.gain, t = e.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(.62 * (e.far ?? 1), t, .02); g.setTargetAtTime(e.far ?? 1, t + .16, .18); } };
   /* the sounds of the cover are made as soon as the page has drawn itself, those of the toys after them */
-  addEventListener('load', () => setTimeout(() => { shelf.want(NEEDS.home); for (const k in NEEDS) if (k !== 'yard') shelf.want(NEEDS[k]); }, 700));
+  addEventListener('DOMContentLoaded', () => setTimeout(() => { shelf.want(NEEDS.home); for (const k in NEEDS) if (k !== 'yard') shelf.want(NEEDS[k]); }, 700));
 }
